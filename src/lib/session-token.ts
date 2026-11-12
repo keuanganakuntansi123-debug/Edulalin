@@ -28,7 +28,7 @@ export async function verifySessionToken(token: string): Promise<SessionPayload 
     const { payload } = await jwtVerify(token, SECRET);
     if (typeof payload.userId !== "string") return null;
     const role = payload.role as Role;
-    if (!["ADMIN", "GURU", "POLISI", "MURID"].includes(role)) return null;
+    if (!["ADMIN", "GURU", "POLISI", "RW", "KELURAHAN", "MURID"].includes(role)) return null;
     return { userId: payload.userId, role };
   } catch {
     return null;

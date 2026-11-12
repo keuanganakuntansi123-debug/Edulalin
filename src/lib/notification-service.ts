@@ -3,6 +3,7 @@ import { logActivity } from "@/lib/audit";
 import { formatDateTimeWib } from "@/lib/format-wib";
 import { getAge } from "@/lib/constants";
 import type { EducationLevel } from "@/generated/prisma/client";
+import type { Role } from "@/generated/prisma/client";
 
 /**
  * Buat notifikasi hasil kuis untuk Guru & Polisi.
@@ -12,7 +13,7 @@ import type { EducationLevel } from "@/generated/prisma/client";
  */
 export async function notifyQuizResult(params: {
   actorId: string;
-  actorRole: "MURID" | "POLISI" | "ADMIN" | "GURU";
+  actorRole: Role;
   actorName: string;
   schoolId: string | null;
   quizId: string;
@@ -24,7 +25,20 @@ export async function notifyQuizResult(params: {
   const { actorRole, actorName, schoolId, quizId, quizTitle, attemptId, score, passed } = params;
   if (actorRole !== "MURID") return;
 
-  // Kumpulkan penerima: semua GURU di sekolah + semua POLISI aktif.
+  // Wilayah sekolah dipakai untuk membatasi penerima RW/Kelurahan.
+  const school = schoolId
+    ? await prisma.school.findUnique({
+        where: { id: schoolId },
+        select: { kelurahanId: true, rwId: true },
+      })
+    : null;
+
+  // Penerima: GURU sekolah terkait, seluruh POLISI, serta RW/Kelurahan
+  // yang membawahi sekolah tersebut.
+  const regionFilters: { role: "RW" | "KELURAHAN"; rwId?: string; kelurahanId?: string }[] = [];
+  if (school?.rwId) regionFilters.push({ role: "RW", rwId: school.rwId });
+  if (school?.kelurahanId) regionFilters.push({ role: "KELURAHAN", kelurahanId: school.kelurahanId });
+
   const recipients = await prisma.user.findMany({
     where: {
       deletedAt: null,
@@ -32,6 +46,7 @@ export async function notifyQuizResult(params: {
       OR: [
         { role: "GURU", schoolId: schoolId ?? "__none__" },
         { role: "POLISI" },
+        ...regionFilters,
       ],
     },
     select: { id: true, role: true },
@@ -42,6 +57,13 @@ export async function notifyQuizResult(params: {
   const title = `Kuis selesai: ${quizTitle}`;
   const body = `${actorName} menyelesaikan kuis "${quizTitle}" dengan nilai ${score}/100 (${statusText}).`;
 
+  const linkFor = (role: Role): string => {
+    if (role === "GURU") return `/dashboard/guru/quiz/${attemptId}`;
+    if (role === "RW") return `/dashboard/rw/kuis/${attemptId}`;
+    if (role === "KELURAHAN") return `/dashboard/kelurahan/kuis/${attemptId}`;
+    return `/dashboard/polisi/kuis/${attemptId}`;
+  };
+
   try {
     await prisma.$transaction(
       recipients.map((r) =>
@@ -51,7 +73,7 @@ export async function notifyQuizResult(params: {
             type: "QUIZ_RESULT",
             title,
             body,
-            link: r.role === "GURU" ? `/dashboard/guru/quiz/${attemptId}` : `/dashboard/polisi/kuis/${attemptId}`,
+            link: linkFor(r.role),
           },
         })
       )

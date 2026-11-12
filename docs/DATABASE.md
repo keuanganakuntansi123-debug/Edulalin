@@ -1,9 +1,46 @@
 # Database
 
 Prisma ORM 7 + PostgreSQL. Generator `prisma-client` output ke
-`src/generated/prisma`. Konfigurasi di `prisma/prisma7.config.ts`.
+`src/generated/prisma`. Konfigurasi di `prisma7.config.ts` (root).
 
 ## Entity Utama
+
+### Kelurahan & Rw (Wilayah)
+
+Satu database wilayah yang saling terhubung: setiap `Rw` milik tepat satu
+`Kelurahan`, dan satu `Kelurahan` melihat seluruh RW di dalamnya.
+
+```prisma
+model Kelurahan {
+  id       String   @id @default(cuid())
+  code     String   @unique
+  name     String
+  district String?
+  city     String
+  province String
+  status   RegionStatus              // ACTIVE | INACTIVE
+  rws      Rw[]
+  schools  School[]
+  users    User[]
+  @@unique([name, city])
+}
+
+model Rw {
+  id          String  @id @default(cuid())
+  code        String  @unique
+  number      String                 // "01", "02", ...
+  name        String
+  kelurahanId String
+  kelurahan   Kelurahan @relation(..., onDelete: Cascade)
+  status      RegionStatus
+  schools     School[]
+  users       User[]
+  @@unique([kelurahanId, number])
+}
+```
+
+`School` menyimpan `kelurahanId?` dan `rwId?`; `User` juga menyimpan
+`kelurahanId?` / `rwId?` (wajib terisi untuk role `RW` dan `KELURAHAN`).
 
 ### School
 
@@ -17,6 +54,8 @@ model School {
   city           String?
   province       String?
   status         SchoolStatus              // ACTIVE | INACTIVE
+  kelurahanId    String?
+  rwId           String?
   users          User[]
   modules        Module[]
   quizzes        Quiz[]
@@ -34,9 +73,11 @@ model User {
   email         String   @unique
   name          String
   passwordHash  String                       // bcryptjs, SALT_ROUNDS=12
-  role          Role     // ADMIN | GURU | POLISI | MURID
+  role          Role     // ADMIN | GURU | POLISI | RW | KELURAHAN | MURID
   schoolId      String?
   school        School?  @relation(...)
+  kelurahanId   String?
+  rwId          String?
   educationLevel EducationLevel?
   classLevel    String?
   birthDate     DateTime?
@@ -98,15 +139,23 @@ QUIZ_CREATE, QUIZ_SUBMIT, USER_ARCHIVE, USER_RESTORE, USER_STATUS, ...),
 ## Migration & Seed
 
 ```bash
-npx prisma migrate dev --name init   # butuh PostgreSQL aktif & DATABASE_URL
-npm run seed                         # isi data demo (idempotent via upsert email)
-npx prisma validate
-npx prisma generate
+npx prisma validate --config prisma7.config.ts
+npx prisma db push --config prisma7.config.ts       # sinkronkan skema ke DB
+npx prisma generate --config prisma7.config.ts       # regenerate client
+npm run seed                                         # data demo (idempotent)
 ```
+
+> Catatan: folder `prisma/migrations/20261014010000_cms_content` kosong,
+> sehingga `prisma migrate dev` gagal (P3015). Gunakan `db push` seperti di atas.
 
 Seeder membuat 2 sekolah (SMA 1 Jakarta, SMP 2 Bandung), admin, guru, polisi,
 3 murid, modul SD/SMP/SMA/SIM + modul khusus sekolah, kuis + soal, progress,
 attempt, dan activity log. Password demo `Demo1234!`.
+
+Seeder juga membuat satu contoh wilayah (`KEL-GUNUNG` / Kelurahan Gunung,
+Kebayoran Baru, Jakarta Selatan) dengan RW 01 dan RW 02 bila tabel
+`Kelurahan` masih kosong; akun RW/KELURAHAN dan data wilayah yang sudah ada
+tidak dihapus saat seed ulang.
 
 ## Catatan Integrity
 

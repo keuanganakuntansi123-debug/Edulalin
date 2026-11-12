@@ -21,7 +21,14 @@ export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Tidak terautentikasi" }, { status: 401 });
 
-  if (user.role !== "ADMIN" && user.role !== "GURU" && user.role !== "POLISI" && user.role !== "MURID") {
+  if (
+    user.role !== "ADMIN" &&
+    user.role !== "GURU" &&
+    user.role !== "POLISI" &&
+    user.role !== "MURID" &&
+    user.role !== "RW" &&
+    user.role !== "KELURAHAN"
+  ) {
     return NextResponse.json({ error: "Tidak memiliki izin mengunggah" }, { status: 403 });
   }
 
@@ -43,7 +50,13 @@ export async function POST(req: NextRequest) {
   }
   const fKind = kind as FileKind;
   // Murid & polisi hanya boleh unggah foto profil
-  if ((user.role === "MURID" || user.role === "POLISI") && fKind !== "AVATAR") {
+  if (
+    (user.role === "MURID" ||
+      user.role === "POLISI" ||
+      user.role === "RW" ||
+      user.role === "KELURAHAN") &&
+    fKind !== "AVATAR"
+  ) {
     return NextResponse.json({ error: "Tidak memiliki izin mengunggah tipe file ini" }, { status: 403 });
   }
   // Guru boleh unggah materi modul + thumbnail + foto profil sendiri + logo sekolah

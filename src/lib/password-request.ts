@@ -20,6 +20,8 @@ export type ResetIdentityInput = {
   policeLevel?: string;
   policeUnit?: string;
   policeDivision?: string;
+  kelurahanName?: string;
+  rwName?: string;
 };
 
 export type IdentityCheckResult = {
@@ -44,6 +46,8 @@ const FIELD_LABEL: Record<string, string> = {
   policeLevel: "Tingkat Kesatuan",
   policeUnit: "Nama Kesatuan",
   policeDivision: "Divisi / Satuan",
+  kelurahanName: "Kelurahan",
+  rwName: "RW",
 };
 
 export function identityFieldLabel(field: string): string {
@@ -185,6 +189,8 @@ export function verifyResetIdentity(
     policeLevel: PoliceLevel | null;
     policeUnit: string | null;
     policeDivision: string | null;
+    kelurahan?: { name: string } | null;
+    rw?: { name: string } | null;
     school?: { name: string } | null;
   },
   submitted: ResetIdentityInput
@@ -222,6 +228,12 @@ export function verifyResetIdentity(
     check("policeLevel", submitted.policeLevel, user.policeLevel);
     check("policeUnit", submitted.policeUnit, user.policeUnit);
     check("policeDivision", submitted.policeDivision, user.policeDivision);
+  }
+  if (user.role === "RW" || user.role === "KELURAHAN") {
+    check("kelurahanName", submitted.kelurahanName, user.kelurahan?.name, schoolMatches);
+    if (user.role === "RW") {
+      check("rwName", submitted.rwName, user.rw?.name, detailMatches);
+    }
   }
 
   const total = matched.length + mismatch.length;

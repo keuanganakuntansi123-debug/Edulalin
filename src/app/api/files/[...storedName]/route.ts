@@ -199,6 +199,8 @@ async function canAccessFile(
     educationLevel: string | null;
     classLevel: string | null;
     birthDate: Date | null;
+    kelurahanId?: string | null;
+    rwId?: string | null;
   },
   record: UploadedFileRow
 ): Promise<boolean> {
@@ -217,6 +219,28 @@ async function canAccessFile(
 
   if (moduleRef) {
     // POLISI & GURU dapat melihat materi (termasuk SIM) sesuai kewenangan monitoring/sekolah.
+    // RW & Kelurahan hanya dapat melihat materi yang targetnya sekolah di wilayahnya.
+    if (user.role === "RW" || user.role === "KELURAHAN") {
+      if (!user.kelurahanId) return false;
+      if (user.role === "RW" && !user.rwId) return false;
+      const scopedSchool = await prisma.school.findFirst({
+        where: {
+          status: "ACTIVE",
+          deletedAt: null,
+          kelurahanId: user.kelurahanId,
+          ...(user.role === "RW" ? { rwId: user.rwId } : {}),
+          OR: [
+            { id: moduleRef.schoolId ?? "__none__" },
+            { id: { in: moduleRef.moduleToSchools.map((s) => s.schoolId) } },
+          ],
+        },
+        select: { id: true },
+      });
+      // Modul global (tanpa target sekolah) tetap dapat dibaca pemantau wilayah.
+      const isGlobalModule =
+        moduleRef.schoolId == null && moduleRef.moduleToSchools.length === 0;
+      return isGlobalModule || Boolean(scopedSchool);
+    }
     if (user.role === "POLISI" || user.role === "GURU" || user.role === "MURID") {
       // Konten global bisa diakses semua; konten sekolah harus match
       if (moduleRef.schoolId != null && moduleRef.schoolId !== user.schoolId) return false;

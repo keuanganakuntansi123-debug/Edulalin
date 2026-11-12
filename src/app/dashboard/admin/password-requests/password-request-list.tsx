@@ -15,6 +15,7 @@ import {
 } from "@/app/actions/password-reset-actions";
 import { identityFieldLabel } from "@/lib/password-request";
 import { ROLE_LABEL, levelDisplayLabel, policeLevelLabel } from "@/lib/constants";
+import type { Role } from "@/generated/prisma/client";
 import {
   KeyRound,
   Loader2,
@@ -37,7 +38,7 @@ export type PasswordRequestItem = {
   userId: string;
   name: string;
   email: string;
-  role: "ADMIN" | "GURU" | "POLISI" | "MURID";
+  role: Role;
   schoolName: string | null;
   educationLevel: string | null;
   classLevel: string | null;

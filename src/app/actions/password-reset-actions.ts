@@ -53,6 +53,8 @@ function identityRows(input: {
   policeLevel?: string;
   policeUnit?: string;
   policeDivision?: string;
+  kelurahanName?: string;
+  rwName?: string;
 }): { label: string; value: string }[] {
   const rows: { label: string; value: string }[] = [];
   if (input.schoolName) rows.push({ label: "Sekolah", value: input.schoolName });
@@ -65,6 +67,8 @@ function identityRows(input: {
     rows.push({ label: "Tingkat Kesatuan", value: policeLevelLabel(input.policeLevel) });
   if (input.policeUnit) rows.push({ label: "Nama Kesatuan", value: input.policeUnit });
   if (input.policeDivision) rows.push({ label: "Divisi / Satuan", value: input.policeDivision });
+  if (input.kelurahanName) rows.push({ label: "Kelurahan", value: input.kelurahanName });
+  if (input.rwName) rows.push({ label: "RW", value: input.rwName });
   return rows;
 }
 
@@ -84,6 +88,8 @@ export async function requestPasswordReset(
     policeLevel: clean(formData.get("policeLevel")),
     policeUnit: normalizeIdentityText(clean(formData.get("policeUnit"))),
     policeDivision: normalizeIdentityText(clean(formData.get("policeDivision"))),
+    kelurahanName: normalizeIdentityText(clean(formData.get("kelurahanName"))),
+    rwName: normalizeIdentityText(clean(formData.get("rwName"))),
     note: clean(formData.get("note")),
   };
 
@@ -233,7 +239,7 @@ export async function changeOwnPassword(
   _prev: PasswordRequestState | undefined,
   formData: FormData
 ): Promise<PasswordRequestState> {
-  const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID");
+  const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID", "RW", "KELURAHAN");
   const result = await changeUserPassword({
     userId: user.id,
     currentPassword: String(formData.get("currentPassword") ?? ""),

@@ -145,6 +145,44 @@ export async function register(input: RegisterInput): Promise<AuthResult<{ redir
 
   // Role MURID selalu ditetapkan server; tanggalkan tanggal lahir di atas 100 tahun
   const passwordHash = await hashPassword(data.password);
+
+  // Wilayah domisili (opsional): RW wajib berada di kelurahan yang dipilih
+  // agar relasi RW ↔ Kelurahan ↔ sekolah selalu konsisten di database.
+  let regionKelurahanId: string | null = null;
+  let regionRwId: string | null = null;
+  const inputKelurahan = (data.kelurahanId ?? "").trim() || null;
+  const inputRw = (data.rwId ?? "").trim() || null;
+  if (inputRw) {
+    const rw = await prisma.rw.findFirst({
+      where: { id: inputRw, status: "ACTIVE" },
+      select: { id: true, kelurahanId: true },
+    });
+    if (!rw) {
+      return { success: false, errors: { rwId: "RW tidak ditemukan" }, message: "Data wilayah tidak valid" };
+    }
+    if (inputKelurahan && inputKelurahan !== rw.kelurahanId) {
+      return {
+        success: false,
+        errors: { rwId: "RW tidak berada di kelurahan tersebut" },
+        message: "Data wilayah tidak konsisten",
+      };
+    }
+    regionKelurahanId = rw.kelurahanId;
+    regionRwId = rw.id;
+  } else if (inputKelurahan) {
+    const kelurahan = await prisma.kelurahan.findFirst({
+      where: { id: inputKelurahan, status: "ACTIVE" },
+      select: { id: true },
+    });
+    if (!kelurahan) {
+      return {
+        success: false,
+        errors: { kelurahanId: "Kelurahan tidak ditemukan" },
+        message: "Data wilayah tidak valid",
+      };
+    }
+    regionKelurahanId = kelurahan.id;
+  }
   const user = await prisma.user.create({
     data: {
       name: normalizedName,
@@ -153,6 +191,8 @@ export async function register(input: RegisterInput): Promise<AuthResult<{ redir
       role: "MURID",
       birthDate: data.birthDate,
       schoolId: school.id,
+        kelurahanId: regionKelurahanId,
+        rwId: regionRwId,
       educationLevel,
       classLevel: normalizedClass || null,
       major: majorForLevel,

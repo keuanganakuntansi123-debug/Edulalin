@@ -28,12 +28,14 @@ import {
   Clock,
 } from "lucide-react";
 
-type ActorRole = "MURID" | "GURU" | "POLISI";
+type ActorRole = "MURID" | "GURU" | "POLISI" | "RW" | "KELURAHAN";
 
 const ACTORS: { key: ActorRole; label: string; hint: string }[] = [
   { key: "MURID", label: "Murid", hint: "Sekolah, jenjang, kelas & jurusan" },
   { key: "GURU", label: "Guru", hint: "Sekolah & mata pelajaran" },
   { key: "POLISI", label: "Polisi", hint: "Kesatuan & divisi" },
+  { key: "RW", label: "RW", hint: "Wilayah RW & kelurahan" },
+  { key: "KELURAHAN", label: "Kelurahan", hint: "Wilayah kelurahan" },
 ];
 
 const POLICE_LEVELS = ["POLSEK", "POLRES", "POLDA"];
@@ -109,7 +111,7 @@ export function ForgotPasswordForm() {
       {/* Pilih aktor */}
       <div className="grid gap-2">
         <Label>Daftar Sebagai</Label>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {ACTORS.map((a) => (
             <button
               key={a.key}
@@ -315,6 +317,37 @@ export function ForgotPasswordForm() {
               }}
             />
           </div>
+        </>
+      )}
+
+      {(actor === "RW" || actor === "KELURAHAN") && (
+        <>
+          <div className="grid gap-2">
+            <Label htmlFor="kelurahanName">Nama Kelurahan</Label>
+            <Input
+              id="kelurahanName"
+              name="kelurahanName"
+              placeholder="Mis. GUNUNG"
+              className="uppercase"
+              onChange={(e) => {
+                e.target.value = e.target.value.toUpperCase();
+              }}
+            />
+          </div>
+          {actor === "RW" && (
+            <div className="grid gap-2">
+              <Label htmlFor="rwName">Nomor / Nama RW</Label>
+              <Input
+                id="rwName"
+                name="rwName"
+                placeholder="Mis. RW 02"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+          )}
         </>
       )}
 

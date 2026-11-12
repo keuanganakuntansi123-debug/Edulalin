@@ -1,4 +1,6 @@
 "use client";
+import type { Role } from "@/generated/prisma/client";
+
 
 /**
  * Ilustrasi animasi per role untuk sambutan dashboard.
@@ -9,7 +11,7 @@ export function RoleIllustration({
   role,
   className,
 }: {
-  role: "ADMIN" | "GURU" | "MURID" | "POLISI";
+  role: Role;
   className?: string;
 }) {
   return (
@@ -153,6 +155,36 @@ export function RoleIllustration({
             <line x1="148" y1="136" x2="148" y2="150" stroke="#334155" strokeWidth="6" strokeLinecap="round" className="ed-anim-walk-leg-a" />
             <line x1="158" y1="136" x2="158" y2="150" stroke="#334155" strokeWidth="6" strokeLinecap="round" className="ed-anim-walk-leg-b" />
             <rect x="128" y="112" width="15" height="22" rx="4" fill="#7c3aed" />
+          </g>
+        </g>
+      )}
+
+      {(role === "RW" || role === "KELURAHAN") && (
+        <g>
+          {/* Peta wilayah */}
+          <rect x="30" y="96" width="86" height="66" rx="8" fill="#e2e8f0" />
+          <path d="M30 118 h86 M30 140 h86 M56 96 v66 M82 96 v66" stroke="#94a3b8" strokeWidth="3" />
+          <rect x="40" y="104" width="12" height="10" rx="2" fill="#22c55e" />
+          <rect x="66" y="126" width="12" height="10" rx="2" fill="#0ea5e9" />
+          <rect x="90" y="104" width="16" height="10" rx="2" fill="#f59e0b" />
+          <circle cx="72" cy="146" r="4" fill="#ef4444" />
+          {/* Gedung kelurahan */}
+          <rect x="150" y="86" width="72" height="76" rx="6" fill="#1e40af" />
+          <rect x="144" y="78" width="84" height="12" rx="4" fill="#1d4ed8" />
+          <rect x="162" y="100" width="12" height="14" rx="2" fill="#bfdbfe" className="ed-light-red" />
+          <rect x="182" y="100" width="12" height="14" rx="2" fill="#bfdbfe" />
+          <rect x="202" y="100" width="12" height="14" rx="2" fill="#bfdbfe" />
+          <rect x="174" y="132" width="24" height="30" rx="2" fill="#93c5fd" className="ed-anim-stop-hand" />
+          {/* Bendera */}
+          <rect x="240" y="70" width="4" height="92" fill="#64748b" />
+          <path d="M244 72 h30 l-8 10 8 10 h-30 z" fill="#dc2626" />
+          {/* Warga */}
+          <g className="ed-anim-walker">
+            <rect x="120" y="112" width="16" height="26" rx="5" fill="#16a34a" />
+            <circle cx="128" cy="101" r="9" fill="#fcd34d" />
+            <path d="M118 100 a10 10 0 0 1 20 0 z" fill="#15803d" />
+            <line x1="123" y1="138" x2="123" y2="152" stroke="#334155" strokeWidth="5" strokeLinecap="round" className="ed-anim-walk-leg-a" />
+            <line x1="133" y1="138" x2="133" y2="152" stroke="#334155" strokeWidth="5" strokeLinecap="round" className="ed-anim-walk-leg-b" />
           </g>
         </g>
       )}

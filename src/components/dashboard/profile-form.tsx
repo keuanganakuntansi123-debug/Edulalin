@@ -26,6 +26,12 @@ export function ProfileForm({
   policeLevel,
   policeUnit,
   policeDivision,
+  kelurahanId,
+  rwId,
+  kelurahanOptions = [],
+  rwOptions = [],
+  regionLocked = false,
+  regionLabel = "Wilayah Domisili",
   showSchoolInfo = true,
 }: {
   name: string;
@@ -39,11 +45,18 @@ export function ProfileForm({
   policeLevel?: string | null;
   policeUnit?: string | null;
   policeDivision?: string | null;
+  kelurahanId?: string | null;
+  rwId?: string | null;
+  kelurahanOptions?: { id: string; name: string; city: string }[];
+  rwOptions?: { id: string; name: string; kelurahanId: string }[];
+  regionLocked?: boolean;
+  regionLabel?: string;
   showSchoolInfo?: boolean;
 }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [avatar, setAvatar] = useState<UploadedMeta | null>(null);
+  const [selectedKelurahan, setSelectedKelurahan] = useState(kelurahanId ?? "");
 
   const submit = (formData: FormData) => {
     startTransition(async () => {
@@ -173,6 +186,54 @@ export function ProfileForm({
           Sekolah, jenjang, kelas, jurusan, dan role dikelola oleh Admin. Anda hanya dapat mengubah data pribadi di atas.
         </div>
       )}
+
+      <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
+        <p className="text-sm font-semibold text-emerald-900">{regionLabel}</p>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="grid gap-2">
+            <Label htmlFor="kelurahanId">Kelurahan</Label>
+            <select
+              id="kelurahanId"
+              name="kelurahanId"
+              value={selectedKelurahan}
+              disabled={regionLocked}
+              onChange={(e) => setSelectedKelurahan(e.target.value)}
+              className="h-11 w-full rounded-lg border border-border bg-white px-3 text-sm disabled:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <option value="">— Belum diisi —</option>
+              {kelurahanOptions.map((k) => (
+                <option key={k.id} value={k.id}>
+                  Kelurahan {k.name} — {k.city}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="grid gap-2">
+            <Label htmlFor="rwId">RW</Label>
+            <select
+              id="rwId"
+              name="rwId"
+              defaultValue={rwId ?? ""}
+              disabled={regionLocked || !selectedKelurahan}
+              className="h-11 w-full rounded-lg border border-border bg-white px-3 text-sm disabled:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <option value="">— Belum diisi —</option>
+              {rwOptions
+                .filter((r) => r.kelurahanId === selectedKelurahan)
+                .map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name}
+                  </option>
+                ))}
+            </select>
+          </div>
+        </div>
+        <p className="text-xs text-emerald-800">
+          {regionLocked
+            ? "Wilayah akun pemantau hanya dapat diubah oleh Admin agar cakupan data tetap akurat."
+            : "Wilayah domisili dipakai untuk menyinkronkan data Anda dengan pemantau RW & Kelurahan."}
+        </p>
+      </div>
 
       {(policeLevel || policeUnit || policeDivision) && (
         <div className="space-y-3 rounded-xl border border-sky-200 bg-sky-50/60 p-4">

@@ -18,6 +18,8 @@ const ROLE_PREFIX: Record<string, string> = {
   ADMIN: "/dashboard/admin",
   GURU: "/dashboard/guru",
   POLISI: "/dashboard/polisi",
+  RW: "/dashboard/rw",
+  KELURAHAN: "/dashboard/kelurahan",
   MURID: "/dashboard/murid",
 };
 

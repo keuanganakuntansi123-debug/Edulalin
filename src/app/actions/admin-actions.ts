@@ -362,11 +362,17 @@ export async function deleteQuiz(id: string) {
 export async function createGuruPolisi(formData: FormData) {
   const user = await requireRole("ADMIN");
   const role = formData.get("role");
-  if (role !== "GURU" && role !== "POLISI") return { error: "Role tidak valid" };
+  const allowedRoles = ["GURU", "POLISI", "RW", "KELURAHAN"] as const;
+  if (typeof role !== "string" || !allowedRoles.includes(role as (typeof allowedRoles)[number])) {
+    return { error: "Role tidak valid" };
+  }
+  const targetRole = role as (typeof allowedRoles)[number];
   const name = normalizeIdentityName(String(formData.get("name") ?? ""));
   const email = String(formData.get("email") ?? "").toLowerCase();
   const password = String(formData.get("password") ?? "");
   const schoolId = (formData.get("schoolId") as string) || null;
+  const kelurahanId = (formData.get("kelurahanId") as string) || null;
+  const rwId = (formData.get("rwId") as string) || null;
   const educationLevel = (formData.get("educationLevel") as string) || null;
   const classLevel = normalizeIdentityName((formData.get("classLevel") as string) || "") || null;
   const policeLevel = (formData.get("policeLevel") as string) || null;
@@ -379,14 +385,43 @@ export async function createGuruPolisi(formData: FormData) {
   }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return { error: "Email sudah terdaftar" };
+
+  // Validasi wilayah: RW wajib berada di dalam kelurahan yang dipilih,
+  // dan akun Kelurahan/RW wajib memiliki wilayah yang valid & aktif.
+  let resolvedKelurahanId: string | null = null;
+  let resolvedRwId: string | null = null;
+  if (targetRole === "KELURAHAN") {
+    if (!kelurahanId) return { error: "Pilih kelurahan untuk akun Kelurahan" };
+    const kelurahan = await prisma.kelurahan.findUnique({
+      where: { id: kelurahanId },
+      select: { id: true },
+    });
+    if (!kelurahan) return { error: "Kelurahan tidak ditemukan" };
+    resolvedKelurahanId = kelurahan.id;
+  }
+  if (targetRole === "RW") {
+    if (!rwId) return { error: "Pilih RW untuk akun RW" };
+    const rw = await prisma.rw.findUnique({
+      where: { id: rwId },
+      select: { id: true, kelurahanId: true },
+    });
+    if (!rw) return { error: "RW tidak ditemukan" };
+    if (kelurahanId && kelurahanId !== rw.kelurahanId) {
+      return { error: "RW yang dipilih bukan bagian dari kelurahan tersebut" };
+    }
+    resolvedKelurahanId = rw.kelurahanId;
+    resolvedRwId = rw.id;
+  }
   const { hashPassword } = await import("@/lib/password");
   const created = await prisma.user.create({
     data: {
       name,
       email,
       passwordHash: await hashPassword(password),
-      role: role as "GURU" | "POLISI",
+      role: targetRole,
       schoolId,
+      kelurahanId: resolvedKelurahanId,
+      rwId: resolvedRwId,
       educationLevel: (educationLevel as "SD" | "SMP" | "SMA" | "SMK" | "SIM" | null) ?? null,
       classLevel,
       subject,
@@ -820,9 +855,40 @@ export async function updateSchool(id: string, formData: FormData) {
   // Standarisasi nama sekolah: prefiks wajib sesuai jenjang & jenis sekolah.
   const check = validateSchoolName(updates.name, updates.educationLevel);
   if (!check.ok) return { error: check.error ?? "Nama sekolah tidak valid" };
+
+  // Penautan wilayah: sekolah boleh tanpa wilayah, tetapi jika memilih RW maka
+  // RW harus berada di kelurahan yang dipilih agar scope pemantauan konsisten.
+  const kelurahanId = (formData.get("kelurahanId") as string) || null;
+  const rwId = (formData.get("rwId") as string) || null;
+  let resolvedKelurahanId: string | null = null;
+  let resolvedRwId: string | null = null;
+  if (rwId) {
+    const rw = await prisma.rw.findUnique({
+      where: { id: rwId },
+      select: { id: true, kelurahanId: true },
+    });
+    if (!rw) return { error: "RW tidak ditemukan" };
+    if (kelurahanId && kelurahanId !== rw.kelurahanId) {
+      return { error: "RW yang dipilih bukan bagian dari kelurahan tersebut" };
+    }
+    resolvedKelurahanId = rw.kelurahanId;
+    resolvedRwId = rw.id;
+  } else if (kelurahanId) {
+    const kelurahan = await prisma.kelurahan.findUnique({
+      where: { id: kelurahanId },
+      select: { id: true },
+    });
+    if (!kelurahan) return { error: "Kelurahan tidak ditemukan" };
+    resolvedKelurahanId = kelurahan.id;
+  }
   const school = await prisma.school.update({
     where: { id },
-    data: { ...updates, name: check.normalized },
+    data: {
+      ...updates,
+      name: check.normalized,
+      kelurahanId: resolvedKelurahanId,
+      rwId: resolvedRwId,
+    },
   });
   fireActivity({
     actorId: user.id,

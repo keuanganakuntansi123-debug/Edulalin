@@ -19,6 +19,7 @@ import {
   Eye,
   KeyRound,
   ChevronRight,
+  MapPin,
 } from "lucide-react";
 import type { Role } from "@/generated/prisma/client";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ const NAV: Record<Role, { section: string; items: NavItem[] }[]> = {
         { href: "/dashboard/admin/reports", label: "Laporan & Statistik", icon: BarChart3 },
         { href: "/dashboard/admin/activity", label: "Aktivitas Sistem", icon: Activity },
         { href: "/dashboard/admin/schools", label: "Sekolah", icon: School },
+        { href: "/dashboard/admin/wilayah", label: "Wilayah (Kelurahan & RW)", icon: MapPin },
         { href: "/dashboard/admin/content", label: "Kelola Konten Website", icon: Globe },
       ],
     },
@@ -77,6 +79,44 @@ const NAV: Record<Role, { section: string; items: NavItem[] }[]> = {
         { href: "/dashboard/polisi/modul", label: "Kelola Modul", icon: BookOpen },
         { href: "/dashboard/polisi/kuis", label: "Pemantauan Kuis Murid", icon: Eye },
         { href: "/dashboard/polisi/statistik", label: "Ringkasan Statistik", icon: BarChart3 },
+      ],
+    },
+    {
+      section: "Akun",
+      items: [
+        { href: "/dashboard/profil", label: "Profil & Pengaturan", icon: Settings },
+      ],
+    },
+  ],
+  RW: [
+    {
+      section: "Pemantauan",
+      items: [
+        { href: "/dashboard/rw", label: "Dashboard Pemantauan", icon: LayoutDashboard },
+        { href: "/dashboard/rw/sekolah", label: "Daftar Sekolah", icon: School },
+        { href: "/dashboard/rw/murid", label: "Jumlah Murid", icon: Users },
+        { href: "/dashboard/rw/modul", label: "Kelola Modul", icon: BookOpen },
+        { href: "/dashboard/rw/kuis", label: "Pemantauan Kuis Murid", icon: Eye },
+        { href: "/dashboard/rw/statistik", label: "Ringkasan Statistik", icon: BarChart3 },
+      ],
+    },
+    {
+      section: "Akun",
+      items: [
+        { href: "/dashboard/profil", label: "Profil & Pengaturan", icon: Settings },
+      ],
+    },
+  ],
+  KELURAHAN: [
+    {
+      section: "Pemantauan",
+      items: [
+        { href: "/dashboard/kelurahan", label: "Dashboard Pemantauan", icon: LayoutDashboard },
+        { href: "/dashboard/kelurahan/sekolah", label: "Daftar Sekolah", icon: School },
+        { href: "/dashboard/kelurahan/murid", label: "Jumlah Murid", icon: Users },
+        { href: "/dashboard/kelurahan/modul", label: "Kelola Modul", icon: BookOpen },
+        { href: "/dashboard/kelurahan/kuis", label: "Pemantauan Kuis Murid", icon: Eye },
+        { href: "/dashboard/kelurahan/statistik", label: "Ringkasan Statistik", icon: BarChart3 },
       ],
     },
     {

@@ -9,7 +9,7 @@ import { verifyPassword } from "@/lib/password";
 import { normalizeIdentityName } from "@/lib/constants";
 
 export async function updateProfile(formData: FormData) {
-  const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID");
+  const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID", "RW", "KELURAHAN");
   const name = normalizeIdentityName(String(formData.get("name") ?? ""));
   const phone = String(formData.get("phone") ?? "").trim() || null;
   const avatarFileId = formData.get("avatarFileId") ? String(formData.get("avatarFileId")) : null;
@@ -27,6 +27,39 @@ export async function updateProfile(formData: FormData) {
     phone?: string | null;
     email?: string;
   } = { name, phone };
+
+  // Wilayah domisili untuk Murid/Guru (dan wilayah kerja untuk akun RW/Kelurahan).
+  // Konsistensi RW ⊂ Kelurahan divalidasi di server, bukan hanya di UI.
+  let regionKelurahanId: string | null | undefined;
+  let regionRwId: string | null | undefined;
+  if (formData.has("rwId") || formData.has("kelurahanId")) {
+    const inputKelurahan = String(formData.get("kelurahanId") ?? "").trim() || null;
+    const inputRw = String(formData.get("rwId") ?? "").trim() || null;
+    if (inputRw) {
+      const rw = await prisma.rw.findFirst({
+        where: { id: inputRw, status: "ACTIVE" },
+        select: { id: true, kelurahanId: true },
+      });
+      if (!rw) return { error: "RW tidak ditemukan" };
+      if (inputKelurahan && inputKelurahan !== rw.kelurahanId) {
+        return { error: "RW yang dipilih bukan bagian dari kelurahan tersebut" };
+      }
+      regionKelurahanId = rw.kelurahanId;
+      regionRwId = rw.id;
+    } else {
+      if (inputKelurahan) {
+        const kelurahan = await prisma.kelurahan.findFirst({
+          where: { id: inputKelurahan, status: "ACTIVE" },
+          select: { id: true },
+        });
+        if (!kelurahan) return { error: "Kelurahan tidak ditemukan" };
+        regionKelurahanId = kelurahan.id;
+      } else {
+        regionKelurahanId = null;
+      }
+      regionRwId = null;
+    }
+  }
 
   // Ubah email (dengan verifikasi password saat ini)
   if (email && email !== user.email) {
@@ -60,6 +93,9 @@ export async function updateProfile(formData: FormData) {
       ...(avatarUrl ? { avatarUrl } : {}),
       ...(embedded ? { embeddedAvatar: embedded } : {}),
       ...(avatarUrl && !embedded ? { embeddedAvatar: null } : {}),
+      ...(regionKelurahanId !== undefined
+        ? { kelurahanId: regionKelurahanId, rwId: regionRwId ?? null }
+        : {}),
     },
   });
 

@@ -18,6 +18,8 @@ enum Role {
   ADMIN
   GURU
   POLISI
+  RW
+  KELURAHAN
   MURID
 }
 
@@ -141,6 +143,8 @@ model School {
   code           String          @unique
   name           String
   educationLevel EducationLevel
+  kelurahanId    String?
+  rwId           String?
   address        String
   city           String
   province       String
@@ -160,10 +164,63 @@ model School {
   moduleScope  ModuleToSchool[]
   quizScope    QuizToSchool[]
   logoFile     UploadedFile?     @relation("SchoolLogoFile", fields: [logoFileId], references: [id])
+  kelurahan    Kelurahan?        @relation(fields: [kelurahanId], references: [id])
+  rw           Rw?               @relation(fields: [rwId], references: [id])
 
   @@index([educationLevel])
   @@index([status])
   @@index([deletedAt])
+  @@index([kelurahanId])
+  @@index([rwId])
+}
+
+/**
+ * Wilayah administratif: Kelurahan menaungi beberapa RW.
+ * Satu sistem wilayah dipakai bersama oleh aktor RW, Kelurahan, sekolah,
+ * guru, dan murid — bukan tabel terpisah per aktor.
+ */
+model Kelurahan {
+  id         String       @id @default(cuid())
+  code       String       @unique
+  name       String
+  district   String?      // kecamatan
+  city       String
+  province   String
+  status     SchoolStatus @default(ACTIVE)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @updatedAt
+
+  rws       Rw[]
+  schools   School[]
+  users     User[]
+
+  @@unique([name, city])
+  @@index([city])
+  @@index([status])
+}
+
+/**
+ * RW wajib terhubung ke satu Kelurahan. Nomor RW unik di dalam kelurahan,
+ * sehingga RW 02 Kelurahan Gunung tidak pernah tercampur dengan RW 01
+ * Kelurahan Sawit.
+ */
+model Rw {
+  id          String       @id @default(cuid())
+  code        String       @unique
+  number      String       // mis. "01", "02"
+  name        String       // mis. "RW 02"
+  kelurahanId String
+  status      SchoolStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  kelurahan Kelurahan @relation(fields: [kelurahanId], references: [id], onDelete: Cascade)
+  schools   School[]
+  users     User[]
+
+  @@unique([kelurahanId, number])
+  @@index([kelurahanId])
+  @@index([status])
 }
 
 // =====================================================================
@@ -185,6 +242,8 @@ model User {
   major          String?   // jurusan (khusus murid SMA/SMK, mis. MIPA / IPS / TKJ)
   subject        String?    // mata pelajaran yang diajarkan (khusus GURU)
   phone          String?
+  kelurahanId    String?         // wilayah tempat tinggal / domisili
+  rwId           String?         // RW domisili (wajib terhubung ke kelurahan di atas)
   policeLevel    PoliceLevel?    // tingkat kesatuan: Polsek / Polres / Polda
   policeUnit     String?         // nama kesatuan, mis. Polres Metro Jakarta Selatan
   policeDivision String?         // divisi / bagian / satuan tempat bertugas
@@ -195,6 +254,8 @@ model User {
   deletedAt      DateTime?
 
   school             School?              @relation(fields: [schoolId], references: [id])
+  kelurahan          Kelurahan?           @relation(fields: [kelurahanId], references: [id])
+  rw                 Rw?                 @relation(fields: [rwId], references: [id])
   moduleProgress     ModuleProgress[]
   quizAttempts       QuizAttempt[]
   activityLogs       ActivityLog[]        @relation("ActorLogs")
@@ -208,6 +269,8 @@ model User {
 
   @@index([schoolId])
   @@index([role])
+  @@index([kelurahanId])
+  @@index([rwId])
   @@index([educationLevel])
   @@index([classLevel])
   @@index([status])

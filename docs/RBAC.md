@@ -1,23 +1,26 @@
 # RBAC (Role-Based Access Control)
 
-Empat peran: `ADMIN`, `GURU`, `POLISI`, `MURID`.
+Enam peran: `ADMIN`, `GURU`, `POLISI`, `RW`, `KELURAHAN`, `MURID`.
 
 ## Matriks Akses
 
-| Kemampuan                            | ADMIN | GURU | POLISI | MURID |
-| ------------------------------------ | :---: | :--: | :----: | :---: |
-| Kelola sekolah                       |  ✅   |  —   |   —    |   —   |
-| Buat akun guru/polisi                |  ✅   |  —   |   —    |   —   |
-| Kelola semua modul/kuis              |  ✅   |  —   |   —    |   —   |
-| Kelola modul/kuis sekolah sendiri    |  —    |  ✅  |   —    |   —   |
-| Lihat murid sekolah sendiri          |  —    |  ✅  |   —    |   —   |
-| Pantau lintas sekolah (read-only)    |  —    |  —   |   ✅   |   —   |
-| Belajar materi (scope sekolah)       |  —    |  —   |   —    |   ✅   |
-| Ikut kuis (max attempts)             |  —    |  —   |   —    |   ✅   |
-| Lihat nilai & progres sendiri        |  —    |  —   |   —    |   ✅   |
-| Laporan & statistik                  |  ✅   |  ✅* |   ✅   |   —   |
+| Kemampuan                            | ADMIN | GURU | POLISI | RW | KELURAHAN | MURID |
+| ------------------------------------ | :---: | :--: | :----: | :-: | :-------: | :---: |
+| Kelola sekolah                       |  ✅   |  —   |   —    |  —  |     —     |   —   |
+| Kelola data wilayah (Kelurahan & RW) |  ✅   |  —   |   —    |  —  |     —     |   —   |
+| Buat akun guru/polisi/RW/kelurahan   |  ✅   |  —   |   —    |  —  |     —     |   —   |
+| Kelola semua modul/kuis              |  ✅   |  —   |   —    |  —  |     —     |   —   |
+| Kelola modul/kuis sekolah sendiri    |  —    |  ✅  |   —    |  —  |     —     |   —   |
+| Lihat murid sekolah sendiri          |  —    |  ✅  |   —    |  —  |     —     |   —   |
+| Pantau lintas sekolah (read-only)    |  —    |  —   |   ✅   |  —  |     —     |   —   |
+| Pantau wilayah sendiri (read-only)   |  —    |  —   |   —    | ✅  |     ✅     |   —   |
+| Belajar materi (scope sekolah)       |  —    |  —   |   —    |  —  |     —     |  ✅   |
+| Ikut kuis (max attempts)             |  —    |  —   |   —    |  —  |     —     |  ✅   |
+| Lihat nilai & progres sendiri        |  —    |  —   |   —    |  —  |     —     |  ✅   |
+| Laporan & statistik                  |  ✅   |  ✅* |   ✅   | ✅  |     ✅     |   —   |
 
-\* GURU: hanya data sekolah sendiri.
+\* GURU: hanya data sekolah sendiri. POLISI: seluruh sekolah. RW: hanya
+sekolah pada RW-nya. KELURAHAN: seluruh RW & sekolah di kelurahannya.
 
 ## Enforcement
 
@@ -38,12 +41,18 @@ Empat peran: `ADMIN`, `GURU`, `POLISI`, `MURID`.
 | `/dashboard/admin/*`      | ADMIN               |
 | `/dashboard/guru/*`       | GURU                |
 | `/dashboard/polisi/*`     | POLISI              |
+| `/dashboard/rw/*`         | RW                  |
+| `/dashboard/kelurahan/*`  | KELURAHAN           |
 | `/dashboard/murid/*`      | MURID               |
 
 ## Aturan Khusus
 
-- Registrasi publik hanya MURID; GURU & POLISI dibuat oleh ADMIN
-  (`createGuruPolisi` memvalidasi role, wajib `schoolId` untuk guru).
+- Registrasi publik hanya MURID; GURU, POLISI, RW & KELURAHAN dibuat oleh
+   ADMIN (`createGuruPolisi` memvalidasi role; wajib `schoolId` untuk guru,
+   wajib `rwId` untuk RW, wajib `kelurahanId` untuk kelurahan).
+- Scope data wilayah dipusatkan di `src/lib/region-scope.ts`: POLISI = global,
+   RW = sekolah dengan `rwId` yang sama, KELURAHAN = semua sekolah pada
+   `kelurahanId`-nya. Semua query pemantauan lewat `src/lib/monitor-service.ts`.
 - Akun ADMIN tidak bisa diarsipkan/diubah status (proteksi di action).
 - Modul SIM hanya untuk murid berusia ≥ 17 — diverifikasi ulang di server
   (`canAccessSim(birthDate)`) bukan hanya UI.

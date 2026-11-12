@@ -1,6 +1,6 @@
 import type { Role, EducationLevel } from "@/generated/prisma/client";
 
-export const ROLES: Role[] = ["ADMIN", "GURU", "POLISI", "MURID"];
+export const ROLES: Role[] = ["ADMIN", "GURU", "POLISI", "RW", "KELURAHAN", "MURID"];
 
 /**
  * Jenjang yang berdiri sendiri di UI: SD, SMP, SMA, SMK.
@@ -134,6 +134,8 @@ export const ROLE_LABEL: Record<Role, string> = {
   ADMIN: "Admin",
   GURU: "Guru",
   POLISI: "Polisi",
+  RW: "RW",
+  KELURAHAN: "Kelurahan",
   MURID: "Murid",
 };
 
@@ -364,6 +366,10 @@ export function dashboardPath(role: string): string {
       return "/dashboard/guru";
     case "POLISI":
       return "/dashboard/polisi";
+    case "RW":
+      return "/dashboard/rw";
+    case "KELURAHAN":
+      return "/dashboard/kelurahan";
     default:
       return "/dashboard/murid";
   }

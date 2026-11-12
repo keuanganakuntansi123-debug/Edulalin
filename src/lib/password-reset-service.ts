@@ -89,7 +89,11 @@ export async function submitPasswordResetRequest(
 
   const user = await prisma.user.findUnique({
     where: { email },
-    include: { school: { select: { name: true } } },
+    include: {
+      school: { select: { name: true } },
+      kelurahan: { select: { name: true } },
+      rw: { select: { name: true } },
+    },
   });
   if (!user || user.deletedAt || user.status === "INACTIVE") {
     return { error: NOT_REGISTERED };

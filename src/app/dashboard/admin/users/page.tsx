@@ -55,6 +55,32 @@ export default async function AdminUsersPage({ searchParams }: Params) {
     }),
   ]);
 
+  const [kelurahan, rwList, regionUsers] = await Promise.all([
+    prisma.kelurahan.findMany({
+      where: { status: "ACTIVE" },
+      orderBy: [{ city: "asc" }, { name: "asc" }],
+      select: { id: true, name: true, city: true },
+    }),
+    prisma.rw.findMany({
+      where: { status: "ACTIVE" },
+      orderBy: [{ kelurahanId: "asc" }, { number: "asc" }],
+      select: {
+        id: true,
+        name: true,
+        kelurahanId: true,
+        kelurahan: { select: { name: true, city: true } },
+      },
+    }),
+    prisma.user.findMany({
+      where: { deletedAt: null, role: { in: ["RW", "KELURAHAN"] } },
+      orderBy: { name: "asc" },
+      include: {
+        kelurahan: { select: { name: true, city: true } },
+        rw: { select: { name: true } },
+      },
+    }),
+  ]);
+
   const guru = await prisma.user.findMany({
     where: {
       deletedAt: null,
@@ -87,6 +113,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
     { key: "sekolah", label: "Sekolah & Guru" },
     { key: "murid", label: "Murid" },
     { key: "polisi", label: "Kepolisian" },
+    { key: "wilayah", label: "RW & Kelurahan" },
     { key: "terhapus", label: "Terhapus" },
     { key: "buat", label: "+ Buat Akun" },
   ];
@@ -368,6 +395,92 @@ export default async function AdminUsersPage({ searchParams }: Params) {
           </Card>
         )}
 
+        {tab === "wilayah" && (
+                    <Card>
+                      <CardHeader>
+                        <CardTitle>Akun RW & Kelurahan ({regionUsers.length})</CardTitle>
+                        <p className="text-sm text-muted-foreground">
+                          Akun ini hanya memantau sekolah, guru, murid, modul, dan kuis pada
+                          wilayahnya sendiri.
+                        </p>
+                      </CardHeader>
+                      <CardContent>
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+                              <tr>
+                                <th className="px-4 py-3">Nama</th>
+                                <th className="px-4 py-3">Peran</th>
+                                <th className="px-4 py-3">Email</th>
+                                <th className="px-4 py-3">Kelurahan</th>
+                                <th className="px-4 py-3">RW</th>
+                                <th className="px-4 py-3">Status</th>
+                                <th className="px-4 py-3">Aksi</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-border">
+                              {regionUsers.map((u) => (
+                                <tr key={u.id}>
+                                  <td className="px-4 py-3 font-medium">{u.name}</td>
+                                  <td className="px-4 py-3">
+                                    <Badge variant="secondary">{ROLE_LABEL[u.role]}</Badge>
+                                  </td>
+                                  <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
+                                  <td className="px-4 py-3">
+                                    {u.kelurahan ? `${u.kelurahan.name}, ${u.kelurahan.city}` : "-"}
+                                  </td>
+                                  <td className="px-4 py-3">{u.rw?.name ?? "-"}</td>
+                                  <td className="px-4 py-3">
+                                    {u.status === "ACTIVE" ? (
+                                      <Badge variant="success">Aktif</Badge>
+                                    ) : (
+                                      <Badge variant="danger">Nonaktif</Badge>
+                                    )}
+                                  </td>
+                                  <td className="px-4 py-3">
+                                    <div className="flex gap-2">
+                                      <Link href={`/dashboard/admin/users/${u.id}`}>
+                                        <Button size="sm" variant="outline">Detail</Button>
+                                      </Link>
+                                      <ActionForm
+                                        action={toggleUserStatusAction.bind(null, u.id)}
+                                        successMessage={
+                                          u.status === "ACTIVE"
+                                            ? "Akun berhasil dinonaktifkan"
+                                            : "Akun berhasil diaktifkan"
+                                        }
+                                      >
+                                        <Button size="sm" variant="ghost">
+                                          {u.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan"}
+                                        </Button>
+                                      </ActionForm>
+                                      <ActionForm
+                                        action={archiveUserAction.bind(null, u.id)}
+                                        successMessage="Akun berhasil dihapus"
+                                        confirmMessage={`Hapus akun "${u.name}"? Akun dapat dipulihkan dari menu Pengguna Terhapus.`}
+                                      >
+                                        <Button size="sm" variant="ghost" className="text-red-600">
+                                          <Archive className="h-4 w-4" />
+                                        </Button>
+                                      </ActionForm>
+                                    </div>
+                                  </td>
+                                </tr>
+                              ))}
+                              {regionUsers.length === 0 && (
+                                <tr>
+                                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                                    Belum ada akun RW atau Kelurahan.
+                                  </td>
+                                </tr>
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </CardContent>
+                    </Card>
+                )}
+
         {tab === "terhapus" && (
           <Card>
             <CardHeader>
@@ -377,7 +490,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
               </p>
             </CardHeader>
             <CardContent className="space-y-5">
-              {(["GURU", "MURID", "POLISI"] as const).map((role) => {
+              {(["GURU", "MURID", "POLISI", "RW", "KELURAHAN"] as const).map((role) => {
                 const list = archived.filter((u) => u.role === role);
                 if (list.length === 0) return null;
                 return (
@@ -430,7 +543,17 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                 </p>
               </CardHeader>
               <CardContent>
-                <CreateUserForm schools={schools.map((s) => ({ id: s.id, name: s.name }))} action={createGuruPolisi} />
+                              <CreateUserForm
+                                schools={schools.map((s) => ({ id: s.id, name: s.name }))}
+                                kelurahan={kelurahan}
+                                rwList={rwList.map((r) => ({
+                                  id: r.id,
+                                  name: r.name,
+                                  kelurahanId: r.kelurahanId,
+                                  kelurahanName: r.kelurahan.name,
+                                }))}
+                                action={createGuruPolisi}
+                              />
               </CardContent>
             </Card>
             <Card className="h-fit">

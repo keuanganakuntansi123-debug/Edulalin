@@ -14,6 +14,8 @@ export const registerSchema = z
       .optional()
       .transform((v) => (v && v.trim() ? normalizeIdentityName(v) : "")),
     phone: z.string().optional(),
+    kelurahanId: z.string().optional(),
+    rwId: z.string().optional(),
     password: z
       .string()
       .min(8, "Password minimal 8 karakter")
@@ -148,13 +150,32 @@ export const createUserSchema = z.object({
   name: z.string().min(2),
   email: z.string().email(),
   password: z.string().min(8),
-  role: z.enum(["GURU", "POLISI"]),
+  role: z.enum(["GURU", "POLISI", "RW", "KELURAHAN"]),
   birthDate: z.coerce.date().optional().nullable(),
   schoolId: z.string().optional().nullable(),
+  kelurahanId: z.string().optional().nullable(),
+  rwId: z.string().optional().nullable(),
   educationLevel: z.enum(["SD", "SMP", "SMA", "SMK", "SIM"]).optional().nullable(),
   classLevel: z.string().optional().nullable(),
   phone: z.string().optional().nullable(),
   status: z.enum(["ACTIVE", "INACTIVE", "PENDING"]).default("ACTIVE"),
+});
+
+export const regionSchema = z.object({
+  name: z.string().min(2),
+  code: z.string().min(2),
+  district: z.string().optional().nullable(),
+  city: z.string().min(2),
+  province: z.string().min(2),
+  status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
+});
+
+export const rwSchema = z.object({
+  kelurahanId: z.string().min(1),
+  number: z.string().min(1),
+  name: z.string().min(2),
+  code: z.string().min(2),
+  status: z.enum(["ACTIVE", "INACTIVE"]).default("ACTIVE"),
 });
 
 export type RegisterInput = z.infer<typeof registerSchema>;

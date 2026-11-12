@@ -45,12 +45,24 @@ where: {
 }
 ```
 
-### Halaman Guru & Polisi
+### Halaman Guru, Polisi, RW & Kelurahan
 
 - GURU: murid, modul, kuis, laporan hanya untuk `schoolId` milik guru
   (dari session, bukan dari query param).
 - POLISI: baca lintas sekolah (`findMany` tanpa filter sekolah) — read-only,
   tidak ada mutasi.
+- RW & KELURAHAN: memakai `src/lib/region-scope.ts` +
+  `src/lib/monitor-service.ts` dengan aturan:
+
+| Role      | Scope query                                                        |
+| --------- | ------------------------------------------------------------------ |
+| POLISI    | global (semua sekolah)                                             |
+| RW        | `School.kelurahanId = rw.kelurahanId AND School.rwId = rw.id`       |
+| KELURAHAN | `School.kelurahanId = user.kelurahanId` (seluruh RW di kelurahan)   |
+| belum terhubung | `{ id: { in: [] } }` + `unlinked: true` (tidak melihat apa pun) |
+
+Akun RW/KELURAHAN tanpa `kelurahanId`/`rwId` **tidak** fallback ke global —
+scope kosong agar tidak ada kebocoran data.
 
 ## Larangan
 

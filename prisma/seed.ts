@@ -94,6 +94,31 @@ async function main() {
   await prisma.user.deleteMany({ where: { role: { in: ["GURU", "MURID", "POLISI"] } } });
   await prisma.school.deleteMany();
 
+  // Data wilayah (Kelurahan & RW) TIDAK dihapus: satu database wilayah dipakai
+  // bersama oleh sekolah, guru, murid, dan akun pemantau. Seed hanya memastikan
+  // ada contoh wilayah agar penautan sekolah dapat diuji.
+  const kelurahanCount = await prisma.kelurahan.count();
+  if (kelurahanCount === 0) {
+    const kelurahan = await prisma.kelurahan.create({
+      data: {
+        code: "KEL-GUNUNG",
+        name: "GUNUNG",
+        district: "KEBAYORAN BARU",
+        city: "JAKARTA SELATAN",
+        province: "DKI JAKARTA",
+        rws: {
+          create: [
+            { code: "RW-GUNUNG-01", number: "01", name: "RW 01" },
+            { code: "RW-GUNUNG-02", number: "02", name: "RW 02" },
+          ],
+        },
+      },
+    });
+    console.log(`✅ Contoh wilayah dibuat: Kelurahan ${kelurahan.name} (2 RW)`);
+  } else {
+    console.log("ℹ️  Data wilayah sudah ada — tidak diubah.");
+  }
+
   // ===== Admin utama =====
   const existingAdmin = await prisma.user.findUnique({ where: { email: ADMIN_EMAIL } });
   let admin = existingAdmin;
@@ -440,6 +465,7 @@ async function main() {
   console.log("Akun yang dipertahankan:");
   console.log(" - Admin: " + ADMIN_EMAIL);
   console.log("Semua akun guru/murid/polisi demo telah dihapus.");
+  console.log("Data wilayah (Kelurahan & RW) dipertahankan.");
 }
 
 main()

@@ -27,7 +27,11 @@ export async function getCurrentUser() {
   if (!payload) return null;
   const user = await prisma.user.findFirst({
     where: { id: payload.userId, deletedAt: null },
-    include: { school: true },
+    include: {
+      school: true,
+      kelurahan: true,
+      rw: { include: { kelurahan: true } },
+    },
   });
   if (!user || user.status === "INACTIVE") return null;
   // Sekolah yang nonaktif / terhapus otomatis mencabut akses user.

@@ -22,6 +22,7 @@ export function DashboardWelcome({
   policeLevel,
   policeUnit,
   policeDivision,
+  regionLabel,
 }: {
   role: Role;
   name: string;
@@ -36,6 +37,7 @@ export function DashboardWelcome({
   policeLevel?: string | null;
   policeUnit?: string | null;
   policeDivision?: string | null;
+  regionLabel?: string | null;
 }) {
   const identityItems: { label: string; value: string | null | undefined }[] = [];
   if (role === "GURU") {
@@ -47,6 +49,9 @@ export function DashboardWelcome({
     identityItems.push({ label: "Kesatuan", value: policeUnit });
     identityItems.push({ label: "Wilayah", value: policeLevel ? policeLevelLabel(policeLevel) : null });
     identityItems.push({ label: "Divisi / Bagian", value: policeDivision });
+  }
+  if (role === "RW" || role === "KELURAHAN") {
+    identityItems.push({ label: "Cakupan Wilayah", value: regionLabel });
   }
   const hasIdentity = identityItems.some((i) => i.value);
 
@@ -73,7 +78,17 @@ export function DashboardWelcome({
             />
           ) : null}
           <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-            {role === "MURID" ? "🎓" : role === "GURU" ? "👩‍🏫" : role === "POLISI" ? "🛡️" : "🖥️"}
+            {role === "MURID"
+              ? "🎓"
+              : role === "GURU"
+                ? "👩‍🏫"
+                : role === "POLISI"
+                  ? "🛡️"
+                  : role === "RW"
+                    ? "🏘️"
+                    : role === "KELURAHAN"
+                      ? "🏛️"
+                      : "🖥️"}
             Dashboard {getRoleLabel(role)}
           </span>
           <h1 className="mt-3 text-2xl font-extrabold leading-tight sm:text-3xl">

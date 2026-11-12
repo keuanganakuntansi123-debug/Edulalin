@@ -55,6 +55,9 @@ export async function POST(req: NextRequest) {
         if ((user.role === "MURID" || user.role === "POLISI") && kind !== "AVATAR") {
           throw new Error("Tidak memiliki izin mengunggah tipe file ini");
         }
+        if ((user.role === "RW" || user.role === "KELURAHAN") && kind !== "AVATAR") {
+          throw new Error("Tidak memiliki izin mengunggah tipe file ini");
+        }
         if (
           user.role === "GURU" &&
           kind !== "MODULE_CONTENT" &&
