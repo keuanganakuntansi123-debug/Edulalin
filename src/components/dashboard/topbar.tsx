@@ -15,11 +15,13 @@ export function Topbar({
   role,
   name,
   avatarUrl,
+  regionLabel,
   onMenuClick,
 }: {
   role: Role;
   name: string;
   avatarUrl?: string | null;
+  regionLabel?: string | null;
   onMenuClick: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -61,7 +63,9 @@ export function Topbar({
             <UserAvatar src={avatarUrl} name={name} className="h-8 w-8" />
             <div className="hidden text-left sm:block">
               <p className="max-w-40 truncate text-sm font-medium text-white">{name}</p>
-              <p className="text-xs text-slate-400">{getRoleLabel(role)}</p>
+              <p className="max-w-40 truncate text-xs text-slate-400">
+                {regionLabel ?? getRoleLabel(role)}
+              </p>
             </div>
             <ChevronDown className="h-4 w-4 text-slate-400" />
           </button>

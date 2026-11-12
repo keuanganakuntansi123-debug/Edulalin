@@ -244,6 +244,7 @@ model User {
   phone          String?
   kelurahanId    String?         // wilayah tempat tinggal / domisili
   rwId           String?         // RW domisili (wajib terhubung ke kelurahan di atas)
+  rt             String?         // RT domisili (informasional, tidak membatasi akses)
   policeLevel    PoliceLevel?    // tingkat kesatuan: Polsek / Polres / Polda
   policeUnit     String?         // nama kesatuan, mis. Polres Metro Jakarta Selatan
   policeDivision String?         // divisi / bagian / satuan tempat bertugas

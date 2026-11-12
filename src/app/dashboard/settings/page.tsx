@@ -35,6 +35,9 @@ export default async function DashboardSettingsPage() {
             policeLevel={user.policeLevel}
             policeUnit={user.policeUnit}
             policeDivision={user.policeDivision}
+            kelurahanName={user.kelurahan?.name ?? null}
+            rwNumber={user.rw?.number ?? null}
+            rt={user.rt}
             showSchoolInfo={user.role !== "ADMIN"}
           />
         </CardContent>

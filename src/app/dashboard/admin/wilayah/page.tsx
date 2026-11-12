@@ -1,6 +1,9 @@
 import { requireRole } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { RegionManager } from "./region-manager";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Activity } from "lucide-react";
 
 export const instant = false;
 
@@ -20,11 +23,20 @@ export default async function AdminWilayahPage() {
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">Wilayah: Kelurahan & RW</h1>
-      <p className="mt-1 text-muted-foreground">
-        Kelola data wilayah yang menghubungkan sekolah, guru, murid, dan akun pemantau
-        RW/Kelurahan dalam satu database terpadu.
-      </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-bold">Wilayah: Kelurahan & RW</h1>
+          <p className="mt-1 text-muted-foreground">
+            Kelola data wilayah yang menghubungkan sekolah, guru, murid, dan akun pemantau
+            RW/Kelurahan dalam satu database terpadu.
+          </p>
+        </div>
+        <Link href="/dashboard/admin/wilayah/tracking">
+          <Button size="sm">
+            <Activity className="h-4 w-4" /> Tracking / Pemantauan
+          </Button>
+        </Link>
+      </div>
       <div className="mt-6">
         <RegionManager
           kelurahan={kelurahan.map((k) => ({

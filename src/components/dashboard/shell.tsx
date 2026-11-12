@@ -15,12 +15,14 @@ export function DashboardShell({
   role,
   name,
   avatarUrl,
+  regionLabel,
   pathname,
   children,
 }: {
   role: Role;
   name: string;
   avatarUrl?: string | null;
+  regionLabel?: string | null;
   pathname: string;
   children: React.ReactNode;
 }) {
@@ -58,6 +60,9 @@ export function DashboardShell({
           <div className="min-w-0">
             <p className="truncate text-sm font-medium text-white">{name}</p>
             <p className="text-xs text-slate-400">{getRoleLabel(role)}</p>
+            {regionLabel && (
+              <p className="truncate text-[11px] text-sky-400">{regionLabel}</p>
+            )}
           </div>
         </div>
       </aside>
@@ -91,6 +96,9 @@ export function DashboardShell({
               <div className="min-w-0">
                 <p className="truncate text-sm font-medium text-white">{name}</p>
                 <p className="text-xs text-slate-400">{getRoleLabel(role)}</p>
+                {regionLabel && (
+                  <p className="truncate text-[11px] text-sky-400">{regionLabel}</p>
+                )}
               </div>
             </div>
           </aside>
@@ -99,7 +107,13 @@ export function DashboardShell({
 
       {/* Konten */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <Topbar role={role} name={name} avatarUrl={avatarUrl} onMenuClick={() => setMobileOpen(true)} />
+                <Topbar
+                  role={role}
+                  name={name}
+                  avatarUrl={avatarUrl}
+                  regionLabel={regionLabel}
+                  onMenuClick={() => setMobileOpen(true)}
+                />
         <main className={cn("flex-1 p-4 lg:p-6")}>{children}</main>
       </div>
     </div>

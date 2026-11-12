@@ -26,10 +26,9 @@ export function ProfileForm({
   policeLevel,
   policeUnit,
   policeDivision,
-  kelurahanId,
-  rwId,
-  kelurahanOptions = [],
-  rwOptions = [],
+  kelurahanName,
+  rwNumber,
+  rt,
   regionLocked = false,
   regionLabel = "Wilayah Domisili",
   showSchoolInfo = true,
@@ -45,10 +44,9 @@ export function ProfileForm({
   policeLevel?: string | null;
   policeUnit?: string | null;
   policeDivision?: string | null;
-  kelurahanId?: string | null;
-  rwId?: string | null;
-  kelurahanOptions?: { id: string; name: string; city: string }[];
-  rwOptions?: { id: string; name: string; kelurahanId: string }[];
+  kelurahanName?: string | null;
+  rwNumber?: string | null;
+  rt?: string | null;
   regionLocked?: boolean;
   regionLabel?: string;
   showSchoolInfo?: boolean;
@@ -56,7 +54,6 @@ export function ProfileForm({
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [avatar, setAvatar] = useState<UploadedMeta | null>(null);
-  const [selectedKelurahan, setSelectedKelurahan] = useState(kelurahanId ?? "");
 
   const submit = (formData: FormData) => {
     startTransition(async () => {
@@ -189,49 +186,74 @@ export function ProfileForm({
 
       <div className="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
         <p className="text-sm font-semibold text-emerald-900">{regionLabel}</p>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="grid gap-2">
-            <Label htmlFor="kelurahanId">Kelurahan</Label>
-            <select
-              id="kelurahanId"
-              name="kelurahanId"
-              value={selectedKelurahan}
-              disabled={regionLocked}
-              onChange={(e) => setSelectedKelurahan(e.target.value)}
-              className="h-11 w-full rounded-lg border border-border bg-white px-3 text-sm disabled:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="">— Belum diisi —</option>
-              {kelurahanOptions.map((k) => (
-                <option key={k.id} value={k.id}>
-                  Kelurahan {k.name} — {k.city}
-                </option>
-              ))}
-            </select>
+        {regionLocked ? (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div>
+              <Label>RT</Label>
+              <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                {rt ? `RT ${rt}` : "-"}
+              </p>
+            </div>
+            <div>
+              <Label>RW</Label>
+              <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                {rwNumber ? `RW ${rwNumber}` : "-"}
+              </p>
+            </div>
+            <div>
+              <Label>Kelurahan</Label>
+              <p className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm">
+                {kelurahanName ?? "-"}
+              </p>
+            </div>
           </div>
-          <div className="grid gap-2">
-            <Label htmlFor="rwId">RW</Label>
-            <select
-              id="rwId"
-              name="rwId"
-              defaultValue={rwId ?? ""}
-              disabled={regionLocked || !selectedKelurahan}
-              className="h-11 w-full rounded-lg border border-border bg-white px-3 text-sm disabled:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            >
-              <option value="">— Belum diisi —</option>
-              {rwOptions
-                .filter((r) => r.kelurahanId === selectedKelurahan)
-                .map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name}
-                  </option>
-                ))}
-            </select>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="grid gap-2">
+              <Label htmlFor="rt">RT</Label>
+              <Input
+                id="rt"
+                name="rt"
+                defaultValue={rt ?? ""}
+                placeholder="Contoh: 05"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="rwNumber">RW</Label>
+              <Input
+                id="rwNumber"
+                name="rwNumber"
+                defaultValue={rwNumber ?? ""}
+                placeholder="Contoh: 02"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="kelurahanName">Kelurahan</Label>
+              <Input
+                id="kelurahanName"
+                name="kelurahanName"
+                defaultValue={kelurahanName ?? ""}
+                placeholder="Contoh: GUNUNG"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
           </div>
-        </div>
+        )}
         <p className="text-xs text-emerald-800">
           {regionLocked
             ? "Wilayah akun pemantau hanya dapat diubah oleh Admin agar cakupan data tetap akurat."
-            : "Wilayah domisili dipakai untuk menyinkronkan data Anda dengan pemantau RW & Kelurahan."}
+            : "Tulis Kelurahan & RW domisili dengan HURUF KAPITAL agar data Anda tersinkronisasi dengan pemantau RW & Kelurahan. RT hanya informasional."}
         </p>
       </div>
 

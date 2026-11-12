@@ -3,26 +3,12 @@ import { getRoleLabel, levelDisplayLabel } from "@/lib/constants";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProfileForm } from "@/components/dashboard/profile-form";
 import { Badge } from "@/components/ui/badge";
-import { prisma } from "@/lib/prisma";
 
 export const instant = false;
 
 export default async function DashboardProfilPage() {
   const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID", "RW", "KELURAHAN");
   const levelLabel = user.educationLevel ? levelDisplayLabel(user.educationLevel) : null;
-
-  const [kelurahan, rwList] = await Promise.all([
-    prisma.kelurahan.findMany({
-      where: { status: "ACTIVE" },
-      orderBy: [{ city: "asc" }, { name: "asc" }],
-      select: { id: true, name: true, city: true },
-    }),
-    prisma.rw.findMany({
-      where: { status: "ACTIVE" },
-      orderBy: [{ kelurahanId: "asc" }, { number: "asc" }],
-      select: { id: true, name: true, kelurahanId: true },
-    }),
-  ]);
 
   return (
     <div className="mx-auto max-w-2xl">
@@ -51,10 +37,9 @@ export default async function DashboardProfilPage() {
             policeLevel={user.policeLevel}
             policeUnit={user.policeUnit}
             policeDivision={user.policeDivision}
-            kelurahanId={user.kelurahanId}
-            rwId={user.rwId}
-            kelurahanOptions={kelurahan}
-            rwOptions={rwList}
+            kelurahanName={user.kelurahan?.name ?? null}
+            rwNumber={user.rw?.number ?? null}
+            rt={user.rt}
             regionLocked={user.role === "RW" || user.role === "KELURAHAN"}
             regionLabel={
               user.role === "RW"

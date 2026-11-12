@@ -11,6 +11,7 @@ import {
   normalizeIdentityName,
   validateSchoolName,
 } from "@/lib/constants";
+import { normalizeRtNumber, resolveRegionByName } from "@/lib/region-resolve";
 export { dashboardPath };
 
 export type AuthResult<T = unknown> =
@@ -147,42 +148,24 @@ export async function register(input: RegisterInput): Promise<AuthResult<{ redir
   const passwordHash = await hashPassword(data.password);
 
   // Wilayah domisili (opsional): RW wajib berada di kelurahan yang dipilih
-  // agar relasi RW ↔ Kelurahan ↔ sekolah selalu konsisten di database.
-  let regionKelurahanId: string | null = null;
-  let regionRwId: string | null = null;
-  const inputKelurahan = (data.kelurahanId ?? "").trim() || null;
-  const inputRw = (data.rwId ?? "").trim() || null;
-  if (inputRw) {
-    const rw = await prisma.rw.findFirst({
-      where: { id: inputRw, status: "ACTIVE" },
-      select: { id: true, kelurahanId: true },
-    });
-    if (!rw) {
-      return { success: false, errors: { rwId: "RW tidak ditemukan" }, message: "Data wilayah tidak valid" };
-    }
-    if (inputKelurahan && inputKelurahan !== rw.kelurahanId) {
-      return {
-        success: false,
-        errors: { rwId: "RW tidak berada di kelurahan tersebut" },
-        message: "Data wilayah tidak konsisten",
-      };
-    }
-    regionKelurahanId = rw.kelurahanId;
-    regionRwId = rw.id;
-  } else if (inputKelurahan) {
-    const kelurahan = await prisma.kelurahan.findFirst({
-      where: { id: inputKelurahan, status: "ACTIVE" },
-      select: { id: true },
-    });
-    if (!kelurahan) {
-      return {
-        success: false,
-        errors: { kelurahanId: "Kelurahan tidak ditemukan" },
-        message: "Data wilayah tidak valid",
-      };
-    }
-    regionKelurahanId = kelurahan.id;
+  // Wilayah domisili (opsional) diisi sebagai TEKS seperti nama sekolah, lalu
+  // dicocokkan ke satu sistem wilayah yang sama agar data murid, guru, dan
+  // akun RW/Kelurahan selalu sinkron. RT hanya informasional.
+  const region = await resolveRegionByName({
+    kelurahanName: data.kelurahanName,
+    rwNumber: data.rwNumber,
+    createMissingRw: true,
+  });
+  if (!region.ok) {
+    return {
+      success: false,
+      errors: { [region.field]: region.message },
+      message: "Data wilayah tidak valid",
+    };
   }
+  const regionKelurahanId = region.kelurahanId;
+  const regionRwId = region.rwId;
+  const rt = normalizeRtNumber(data.rt) || null;
   const user = await prisma.user.create({
     data: {
       name: normalizedName,
@@ -191,8 +174,9 @@ export async function register(input: RegisterInput): Promise<AuthResult<{ redir
       role: "MURID",
       birthDate: data.birthDate,
       schoolId: school.id,
-        kelurahanId: regionKelurahanId,
-        rwId: regionRwId,
+      kelurahanId: regionKelurahanId,
+      rwId: regionRwId,
+      rt,
       educationLevel,
       classLevel: normalizedClass || null,
       major: majorForLevel,

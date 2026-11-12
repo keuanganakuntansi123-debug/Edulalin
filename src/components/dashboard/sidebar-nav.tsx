@@ -41,6 +41,7 @@ const NAV: Record<Role, { section: string; items: NavItem[] }[]> = {
         { href: "/dashboard/admin/activity", label: "Aktivitas Sistem", icon: Activity },
         { href: "/dashboard/admin/schools", label: "Sekolah", icon: School },
         { href: "/dashboard/admin/wilayah", label: "Wilayah (Kelurahan & RW)", icon: MapPin },
+          { href: "/dashboard/admin/wilayah/tracking", label: "Tracking Wilayah", icon: Activity },
         { href: "/dashboard/admin/content", label: "Kelola Konten Website", icon: Globe },
       ],
     },

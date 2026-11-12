@@ -64,6 +64,31 @@ where: {
 Akun RW/KELURAHAN tanpa `kelurahanId`/`rwId` **tidak** fallback ke global —
 scope kosong agar tidak ada kebocoran data.
 
+### Input Wilayah Berbasis Teks
+
+Murid, guru, dan polisi mengisi **Kelurahan, RW, dan RT sebagai teks** (bukan
+dropdown), sama seperti mengisi nama sekolah. Semua input dinormalisasi ke
+HURUF KAPITAL lalu dicocokkan ke satu sistem wilayah yang sama melalui
+`src/lib/region-resolve.ts`:
+
+- `normalizeRwNumber()` membentuk nomor kanonik 2 digit, sehingga `rw 1`,
+  `RW01`, dan `Rw. 01` semuanya menjadi `01`.
+- Kelurahan dicocokkan berdasarkan `name` (+ `city` bila tersedia) — unik
+  karena `@@unique([name, city])`.
+- RW dicocokkan berdasarkan `(kelurahanId, number)` — unik karena
+  `@@unique([kelurahanId, number])`, sehingga RW 01 di Kelurahan A tidak
+  pernah bertabrakan dengan RW 01 di Kelurahan B.
+- Kelurahan **tidak** dibuat otomatis (mencegah data wilayah ganda); RW baru
+  hanya dibuat di dalam kelurahan yang sudah terdaftar.
+- `rt` hanya data domisili informasional dan **tidak** membatasi akses.
+
+### Tracking Wilayah (Admin)
+
+`src/lib/region-tracking.ts` menghitung jumlah akun pemantau, murid, guru, dan
+sekolah per Kelurahan dan per RW dari satu database yang sama. Halaman
+`/dashboard/admin/wilayah/tracking` menampilkan data tersebut dengan filter
+Kelurahan, filter RW, dan pencarian nama wilayah.
+
 ## Larangan
 
 - Jangan pernah memakai `schoolId` dari body/query untuk menentukan akses —

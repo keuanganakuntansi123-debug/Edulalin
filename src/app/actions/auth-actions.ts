@@ -37,6 +37,9 @@ export async function registerAction(
     classLevel: String(formData.get("classLevel") ?? ""),
     major: String(formData.get("major") ?? ""),
     phone: String(formData.get("phone") ?? "") || undefined,
+    kelurahanName: String(formData.get("kelurahanName") ?? ""),
+    rwNumber: String(formData.get("rwNumber") ?? ""),
+    rt: String(formData.get("rt") ?? ""),
     password: String(formData.get("password") ?? ""),
     confirmPassword: String(formData.get("confirmPassword") ?? ""),
   });

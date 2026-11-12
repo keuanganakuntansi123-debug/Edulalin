@@ -27,7 +27,9 @@ async function toggleUserStatusAction(id: string) {
 
 export default async function AdminUsersPage({ searchParams }: Params) {
   await requireRole("ADMIN");
-  const { tab = "sekolah", q, school } = await searchParams;
+  const { tab: rawTab = "sekolah", q, school } = await searchParams;
+  // Kompatibilitas tautan lama: ?tab=wilayah kini dipecah menjadi rw & kelurahan.
+  const tab = rawTab === "wilayah" ? "rw" : rawTab;
 
   const [schools, murid, polisi, archived] = await Promise.all([
     prisma.school.findMany({ where: { status: "ACTIVE" }, orderBy: { name: "asc" } }),
@@ -75,8 +77,8 @@ export default async function AdminUsersPage({ searchParams }: Params) {
       where: { deletedAt: null, role: { in: ["RW", "KELURAHAN"] } },
       orderBy: { name: "asc" },
       include: {
-        kelurahan: { select: { name: true, city: true } },
-        rw: { select: { name: true } },
+        kelurahan: { select: { id: true, name: true, city: true } },
+        rw: { select: { name: true, number: true } },
       },
     }),
   ]);
@@ -92,6 +94,14 @@ export default async function AdminUsersPage({ searchParams }: Params) {
     take: 200,
     include: { school: { select: { name: true } } },
   });
+
+  // Akun RW dan Kelurahan dikelola sebagai dua kategori terpisah.
+  const rwUsers = regionUsers.filter((u) => u.role === "RW");
+  const kelurahanUsers = regionUsers.filter((u) => u.role === "KELURAHAN");
+  const rwCountByKelurahan = new Map<string, number>();
+  for (const r of rwList) {
+    rwCountByKelurahan.set(r.kelurahanId, (rwCountByKelurahan.get(r.kelurahanId) ?? 0) + 1);
+  }
 
   // deletedBy dari log
   const userIds = archived.map((u) => u.id);
@@ -113,7 +123,8 @@ export default async function AdminUsersPage({ searchParams }: Params) {
     { key: "sekolah", label: "Sekolah & Guru" },
     { key: "murid", label: "Murid" },
     { key: "polisi", label: "Kepolisian" },
-    { key: "wilayah", label: "RW & Kelurahan" },
+    { key: "rw", label: "Akun RW" },
+    { key: "kelurahan", label: "Akun Kelurahan" },
     { key: "terhapus", label: "Terhapus" },
     { key: "buat", label: "+ Buat Akun" },
   ];
@@ -395,91 +406,112 @@ export default async function AdminUsersPage({ searchParams }: Params) {
           </Card>
         )}
 
-        {tab === "wilayah" && (
-                    <Card>
-                      <CardHeader>
-                        <CardTitle>Akun RW & Kelurahan ({regionUsers.length})</CardTitle>
-                        <p className="text-sm text-muted-foreground">
-                          Akun ini hanya memantau sekolah, guru, murid, modul, dan kuis pada
-                          wilayahnya sendiri.
-                        </p>
-                      </CardHeader>
-                      <CardContent>
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-sm">
-                            <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
-                              <tr>
-                                <th className="px-4 py-3">Nama</th>
-                                <th className="px-4 py-3">Peran</th>
-                                <th className="px-4 py-3">Email</th>
-                                <th className="px-4 py-3">Kelurahan</th>
-                                <th className="px-4 py-3">RW</th>
-                                <th className="px-4 py-3">Status</th>
-                                <th className="px-4 py-3">Aksi</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border">
-                              {regionUsers.map((u) => (
-                                <tr key={u.id}>
-                                  <td className="px-4 py-3 font-medium">{u.name}</td>
-                                  <td className="px-4 py-3">
-                                    <Badge variant="secondary">{ROLE_LABEL[u.role]}</Badge>
-                                  </td>
-                                  <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
-                                  <td className="px-4 py-3">
-                                    {u.kelurahan ? `${u.kelurahan.name}, ${u.kelurahan.city}` : "-"}
-                                  </td>
-                                  <td className="px-4 py-3">{u.rw?.name ?? "-"}</td>
-                                  <td className="px-4 py-3">
-                                    {u.status === "ACTIVE" ? (
-                                      <Badge variant="success">Aktif</Badge>
-                                    ) : (
-                                      <Badge variant="danger">Nonaktif</Badge>
-                                    )}
-                                  </td>
-                                  <td className="px-4 py-3">
-                                    <div className="flex gap-2">
-                                      <Link href={`/dashboard/admin/users/${u.id}`}>
-                                        <Button size="sm" variant="outline">Detail</Button>
-                                      </Link>
-                                      <ActionForm
-                                        action={toggleUserStatusAction.bind(null, u.id)}
-                                        successMessage={
-                                          u.status === "ACTIVE"
-                                            ? "Akun berhasil dinonaktifkan"
-                                            : "Akun berhasil diaktifkan"
-                                        }
-                                      >
-                                        <Button size="sm" variant="ghost">
-                                          {u.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan"}
-                                        </Button>
-                                      </ActionForm>
-                                      <ActionForm
-                                        action={archiveUserAction.bind(null, u.id)}
-                                        successMessage="Akun berhasil dihapus"
-                                        confirmMessage={`Hapus akun "${u.name}"? Akun dapat dipulihkan dari menu Pengguna Terhapus.`}
-                                      >
-                                        <Button size="sm" variant="ghost" className="text-red-600">
-                                          <Archive className="h-4 w-4" />
-                                        </Button>
-                                      </ActionForm>
-                                    </div>
-                                  </td>
-                                </tr>
-                              ))}
-                              {regionUsers.length === 0 && (
-                                <tr>
-                                  <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
-                                    Belum ada akun RW atau Kelurahan.
-                                  </td>
-                                </tr>
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </CardContent>
-                    </Card>
-                )}
+        {(tab === "rw" || tab === "kelurahan") && (
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                {tab === "rw"
+                  ? `Akun RW (${rwUsers.length})`
+                  : `Akun Kelurahan (${kelurahanUsers.length})`}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {tab === "rw"
+                  ? "Akun RW hanya memantau murid & guru yang berdomisili di RW tersebut."
+                  : "Akun Kelurahan memantau seluruh RW di kelurahannya, termasuk murid & guru di kelurahan tersebut."}
+              </p>
+            </CardHeader>
+            <CardContent>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+                    <tr>
+                      <th className="px-4 py-3">Nama</th>
+                      <th className="px-4 py-3">Email</th>
+                      <th className="px-4 py-3">
+                        {tab === "rw" ? "RW" : "Kelurahan"}
+                      </th>
+                      <th className="px-4 py-3">
+                        {tab === "rw" ? "Kelurahan" : "Jumlah RW"}
+                      </th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {(tab === "rw" ? rwUsers : kelurahanUsers).map((u) => (
+                      <tr key={u.id}>
+                        <td className="px-4 py-3 font-medium">{u.name}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
+                        <td className="px-4 py-3">
+                          {tab === "rw"
+                            ? u.rw
+                              ? `RW ${u.rw.number}`
+                              : "-"
+                            : u.kelurahan
+                              ? `${u.kelurahan.name}, ${u.kelurahan.city}`
+                              : "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          {tab === "rw"
+                            ? u.kelurahan
+                              ? `${u.kelurahan.name}, ${u.kelurahan.city}`
+                              : "-"
+                            : u.kelurahan
+                              ? `${rwCountByKelurahan.get(u.kelurahan.id) ?? 0} RW`
+                              : "-"}
+                        </td>
+                        <td className="px-4 py-3">
+                          {u.status === "ACTIVE" ? (
+                            <Badge variant="success">Aktif</Badge>
+                          ) : (
+                            <Badge variant="danger">Nonaktif</Badge>
+                          )}
+                        </td>
+                        <td className="px-4 py-3">
+                          <div className="flex gap-2">
+                            <Link href={`/dashboard/admin/users/${u.id}`}>
+                              <Button size="sm" variant="outline">Detail</Button>
+                            </Link>
+                            <ActionForm
+                              action={toggleUserStatusAction.bind(null, u.id)}
+                              successMessage={
+                                u.status === "ACTIVE"
+                                  ? "Akun berhasil dinonaktifkan"
+                                  : "Akun berhasil diaktifkan"
+                              }
+                            >
+                              <Button size="sm" variant="ghost">
+                                {u.status === "ACTIVE" ? "Nonaktifkan" : "Aktifkan"}
+                              </Button>
+                            </ActionForm>
+                            <ActionForm
+                              action={archiveUserAction.bind(null, u.id)}
+                              successMessage="Akun berhasil dihapus"
+                              confirmMessage={`Hapus akun "${u.name}"? Akun dapat dipulihkan dari menu Pengguna Terhapus.`}
+                            >
+                              <Button size="sm" variant="ghost" className="text-red-600">
+                                <Archive className="h-4 w-4" />
+                              </Button>
+                            </ActionForm>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                    {(tab === "rw" ? rwUsers : kelurahanUsers).length === 0 && (
+                      <tr>
+                        <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                          {tab === "rw"
+                            ? "Belum ada akun RW."
+                            : "Belum ada akun Kelurahan."}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </CardContent>
+          </Card>
+        )}
 
         {tab === "terhapus" && (
           <Card>

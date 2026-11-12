@@ -13,11 +13,21 @@ export default async function DashboardLayout({
   const headerList = await headers();
   const pathname = headerList.get("x-pathname") ?? "/dashboard";
 
+  // Identitas wilayah akun: RW menampilkan nomor RW + kelurahan asalnya,
+  // Kelurahan menampilkan nama kelurahan yang didaftarkan Admin.
+  const regionLabel =
+    user.role === "RW" && user.rw
+      ? `RW ${user.rw.number} · ${user.rw.kelurahan?.name ?? user.kelurahan?.name ?? ""}`.trim()
+      : user.role === "KELURAHAN" && user.kelurahan
+        ? `Kelurahan ${user.kelurahan.name}`
+        : null;
+
   return (
     <DashboardShell
       role={user.role}
       name={user.name}
       avatarUrl={user.embeddedAvatar ?? user.avatarUrl}
+      regionLabel={regionLabel}
       pathname={pathname}
     >
       {children}

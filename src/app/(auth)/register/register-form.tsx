@@ -7,21 +7,17 @@ import { Button } from "@/components/ui/button";
 import type { AuthActionState } from "@/app/actions/auth-actions";
 import { classOptionsForLevel } from "@/lib/constants";
 import { User, Mail, CalendarDays, School, Phone, Lock, Eye, EyeOff, Loader2, UserPlus, GraduationCap, BookMarked } from "lucide-react";
+import { MapPin } from "lucide-react";
 
 export function RegisterForm({
   action,
-  kelurahan = [],
-  rwList = [],
 }: {
   action: (prev: AuthActionState, formData: FormData) => Promise<AuthActionState>;
-  kelurahan?: { id: string; name: string; city: string }[];
-  rwList?: { id: string; name: string; kelurahanId: string }[];
 }) {
   const [state, formAction, pending] = useActionState(action, undefined);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [level, setLevel] = useState("");
-  const [kelurahanId, setKelurahanId] = useState("");
 
   // Jurusan hanya relevan untuk SMA & SMK. SD & SMP tidak memiliki jurusan.
   const showMajor = level === "SMA" || level === "SMK";
@@ -160,44 +156,58 @@ export function RegisterForm({
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="grid gap-2">
-          <Label htmlFor="kelurahanId">Kelurahan Domisili</Label>
-          <select
-            id="kelurahanId"
-            name="kelurahanId"
-            value={kelurahanId}
-            onChange={(e) => setKelurahanId(e.target.value)}
-            className="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <option value="">— Belum diisi —</option>
-            {kelurahan.map((k) => (
-              <option key={k.id} value={k.id}>
-                Kelurahan {k.name} — {k.city}
-              </option>
-            ))}
-          </select>
-          {state?.errors?.kelurahanId && (
-            <p className="text-sm text-red-600">{state.errors.kelurahanId}</p>
+          <Label htmlFor="kelurahanName">Kelurahan Domisili</Label>
+          <div className="relative">
+            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="kelurahanName"
+              name="kelurahanName"
+              placeholder="Contoh: GUNUNG"
+              className="pl-9 uppercase"
+              onChange={(e) => {
+                e.target.value = e.target.value.toUpperCase();
+              }}
+            />
+          </div>
+          {state?.errors?.kelurahanName && (
+            <p className="text-sm text-red-600">{state.errors.kelurahanName}</p>
           )}
         </div>
         <div className="grid gap-2">
-          <Label htmlFor="rwId">RW Domisili</Label>
-          <select
-            id="rwId"
-            name="rwId"
-            disabled={!kelurahanId}
-            className="h-11 w-full rounded-xl border border-border bg-white px-3 text-sm disabled:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <option value="">{kelurahanId ? "— Belum diisi —" : "— Pilih kelurahan dahulu —"}</option>
-            {rwList
-              .filter((r) => r.kelurahanId === kelurahanId)
-              .map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-          </select>
-          {state?.errors?.rwId && <p className="text-sm text-red-600">{state.errors.rwId}</p>}
+          <Label htmlFor="rwNumber">RW Domisili</Label>
+          <div className="relative">
+            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="rwNumber"
+              name="rwNumber"
+              placeholder="Contoh: 02"
+              className="pl-9 uppercase"
+              onChange={(e) => {
+                e.target.value = e.target.value.toUpperCase();
+              }}
+            />
+          </div>
+          {state?.errors?.rwNumber && <p className="text-sm text-red-600">{state.errors.rwNumber}</p>}
         </div>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="rt">RT Domisili (opsional)</Label>
+        <div className="relative">
+          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            id="rt"
+            name="rt"
+            placeholder="Contoh: 05"
+            className="pl-9 uppercase"
+            onChange={(e) => {
+              e.target.value = e.target.value.toUpperCase();
+            }}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          RT hanya sebagai data domisili dan tidak membatasi akses Anda.
+        </p>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

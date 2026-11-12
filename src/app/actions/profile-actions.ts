@@ -7,6 +7,7 @@ import { logActivity } from "@/lib/audit";
 import { removeStoredFile, fileUrl, storedNameFromUrl } from "@/lib/storage";
 import { verifyPassword } from "@/lib/password";
 import { normalizeIdentityName } from "@/lib/constants";
+import { normalizeRtNumber, resolveRegionByName } from "@/lib/region-resolve";
 
 export async function updateProfile(formData: FormData) {
   const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID", "RW", "KELURAHAN");
@@ -29,36 +30,21 @@ export async function updateProfile(formData: FormData) {
   } = { name, phone };
 
   // Wilayah domisili untuk Murid/Guru (dan wilayah kerja untuk akun RW/Kelurahan).
-  // Konsistensi RW ⊂ Kelurahan divalidasi di server, bukan hanya di UI.
+  // Wilayah domisili diisi sebagai TEKS (kapital) lalu dicocokkan ke satu
+  // sistem wilayah yang sama. RT hanya informasional dan tidak membatasi akses.
   let regionKelurahanId: string | null | undefined;
   let regionRwId: string | null | undefined;
-  if (formData.has("rwId") || formData.has("kelurahanId")) {
-    const inputKelurahan = String(formData.get("kelurahanId") ?? "").trim() || null;
-    const inputRw = String(formData.get("rwId") ?? "").trim() || null;
-    if (inputRw) {
-      const rw = await prisma.rw.findFirst({
-        where: { id: inputRw, status: "ACTIVE" },
-        select: { id: true, kelurahanId: true },
-      });
-      if (!rw) return { error: "RW tidak ditemukan" };
-      if (inputKelurahan && inputKelurahan !== rw.kelurahanId) {
-        return { error: "RW yang dipilih bukan bagian dari kelurahan tersebut" };
-      }
-      regionKelurahanId = rw.kelurahanId;
-      regionRwId = rw.id;
-    } else {
-      if (inputKelurahan) {
-        const kelurahan = await prisma.kelurahan.findFirst({
-          where: { id: inputKelurahan, status: "ACTIVE" },
-          select: { id: true },
-        });
-        if (!kelurahan) return { error: "Kelurahan tidak ditemukan" };
-        regionKelurahanId = kelurahan.id;
-      } else {
-        regionKelurahanId = null;
-      }
-      regionRwId = null;
-    }
+  let regionRt: string | null | undefined;
+  if (formData.has("kelurahanName") || formData.has("rwNumber") || formData.has("rt")) {
+    const region = await resolveRegionByName({
+      kelurahanName: String(formData.get("kelurahanName") ?? ""),
+      rwNumber: String(formData.get("rwNumber") ?? ""),
+      createMissingRw: true,
+    });
+    if (!region.ok) return { error: region.message };
+    regionKelurahanId = region.kelurahanId;
+    regionRwId = region.rwId;
+    regionRt = normalizeRtNumber(String(formData.get("rt") ?? "")) || null;
   }
 
   // Ubah email (dengan verifikasi password saat ini)
@@ -94,7 +80,7 @@ export async function updateProfile(formData: FormData) {
       ...(embedded ? { embeddedAvatar: embedded } : {}),
       ...(avatarUrl && !embedded ? { embeddedAvatar: null } : {}),
       ...(regionKelurahanId !== undefined
-        ? { kelurahanId: regionKelurahanId, rwId: regionRwId ?? null }
+        ? { kelurahanId: regionKelurahanId, rwId: regionRwId ?? null, rt: regionRt ?? null }
         : {}),
     },
   });

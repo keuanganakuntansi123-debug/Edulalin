@@ -45,6 +45,7 @@ export async function MonitorDashboard({
         policeLevel={police.policeLevel}
         policeUnit={police.policeUnit}
         policeDivision={police.policeDivision}
+        regionLabel={scope.label}
         description={ROLE_DESCRIPTION[scope.role]}
         actions={
           <Link href={`${basePath}/statistik`}>

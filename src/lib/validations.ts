@@ -14,8 +14,18 @@ export const registerSchema = z
       .optional()
       .transform((v) => (v && v.trim() ? normalizeIdentityName(v) : "")),
     phone: z.string().optional(),
-    kelurahanId: z.string().optional(),
-    rwId: z.string().optional(),
+    kelurahanName: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? normalizeIdentityName(v) : "")),
+    rwNumber: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? normalizeIdentityName(v) : "")),
+    rt: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? normalizeIdentityName(v) : "")),
     password: z
       .string()
       .min(8, "Password minimal 8 karakter")

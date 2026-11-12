@@ -28,6 +28,9 @@ export default async function MuridProfilPage() {
             schoolName={user.school?.name ?? null}
             educationLevel={user.educationLevel ? levelDisplayLabel(user.educationLevel) : null}
             classLevel={user.classLevel}
+            kelurahanName={user.kelurahan?.name ?? null}
+            rwNumber={user.rw?.number ?? null}
+            rt={user.rt}
             showSchoolInfo
           />
         </CardContent>
