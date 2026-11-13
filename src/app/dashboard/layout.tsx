@@ -17,9 +17,9 @@ export default async function DashboardLayout({
   // Kelurahan menampilkan nama kelurahan yang didaftarkan Admin.
   const regionLabel =
     user.role === "RW" && user.rw
-      ? `RW ${user.rw.number} · ${user.rw.kelurahan?.name ?? user.kelurahan?.name ?? ""}`.trim()
+      ? `RW ${user.rw.number} · KELURAHAN ${user.rw.kelurahan?.name ?? user.kelurahan?.name ?? "-"}`
       : user.role === "KELURAHAN" && user.kelurahan
-        ? `Kelurahan ${user.kelurahan.name}`
+        ? `KELURAHAN ${user.kelurahan.name}`
         : null;
 
   return (

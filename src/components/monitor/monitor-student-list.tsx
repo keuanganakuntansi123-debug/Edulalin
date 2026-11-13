@@ -105,7 +105,7 @@ export async function MonitorStudentList({
                       <th className="px-3 py-2">Jenjang</th>
                       <th className="px-3 py-2">Kelas / Jurusan</th>
                       <th className="px-3 py-2">Email</th>
-                      <th className="px-3 py-2">Wilayah</th>
+                      <th className="px-3 py-2">Domisili</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -121,8 +121,17 @@ export async function MonitorStudentList({
                         </td>
                         <td className="px-3 py-2 text-muted-foreground">{m.email}</td>
                         <td className="px-3 py-2 text-muted-foreground">
-                          {m.school?.kelurahan?.name ? `Kel. ${m.school.kelurahan.name}` : "-"}
-                          {m.school?.rw?.name ? ` • ${m.school.rw.name}` : ""}
+                          {[
+                            m.rt ? `RT ${m.rt}` : null,
+                            m.rw?.number ? `RW ${m.rw.number}` : m.school?.rw?.name ?? null,
+                            m.kelurahan?.name
+                              ? `Kel. ${m.kelurahan.name}`
+                              : m.school?.kelurahan?.name
+                                ? `Kel. ${m.school.kelurahan.name}`
+                                : null,
+                          ]
+                            .filter(Boolean)
+                            .join(" • ") || "-"}
                         </td>
                       </tr>
                     ))}

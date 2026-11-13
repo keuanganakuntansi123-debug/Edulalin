@@ -23,26 +23,58 @@ export function schoolFilter(scope: MonitorScope): Prisma.SchoolWhereInput {
   };
 }
 
-/** Filter murid dalam cakupan sekolah. */
+/**
+ * Filter cakupan wilayah untuk pengguna (murid/guru).
+ *
+ * Seseorang terpantau oleh RW/Kelurahan bila memenuhi salah satu:
+ * 1. sekolahnya berada di wilayah tersebut, atau
+ * 2. domisili RW/Kelurahan yang diisi saat registrasi/profil berada di wilayah itu.
+ *
+ * Keduanya digabung dengan OR sehingga pemantauan benar-benar mencakup seluruh
+ * murid & guru di wilayah tersebut tanpa menarik data wilayah lain.
+ * `null` berarti cakupan global (mis. Polisi).
+ */
+function regionScopeClause(scope: MonitorScope): Prisma.UserWhereInput | null {
+  if (!scope.schoolWhere?.id) return null;
+
+  const clauses: Prisma.UserWhereInput[] = [
+    { schoolId: { in: scope.schoolWhere.id.in ?? [] } },
+  ];
+  if (scope.rwIds.length > 0) clauses.push({ rwId: { in: scope.rwIds } });
+  if (scope.role === "KELURAHAN" && scope.kelurahanIds.length > 0) {
+    clauses.push({ kelurahanId: { in: scope.kelurahanIds } });
+  }
+  return { OR: clauses };
+}
+
+/** Filter murid dalam cakupan sekolah DAN/ATAU wilayah domisili. */
 export function muridFilter(scope: MonitorScope): Prisma.UserWhereInput {
+  const region = regionScopeClause(scope);
   return {
     role: "MURID",
     deletedAt: null,
-    ...(scope.schoolWhere?.id
-      ? { schoolId: { in: scope.schoolWhere.id.in ?? [] } }
-      : { schoolId: { not: null } }),
+    ...(region ?? { schoolId: { not: null } }),
+  };
+}
+
+/** Filter guru dalam cakupan sekolah DAN/ATAU wilayah domisili. */
+export function guruFilter(scope: MonitorScope): Prisma.UserWhereInput {
+  const region = regionScopeClause(scope);
+  return {
+    role: "GURU",
+    deletedAt: null,
+    ...(region ?? { schoolId: { not: null } }),
   };
 }
 
 /** Filter pengerjaan kuis murid dalam cakupan. */
 export function attemptFilter(scope: MonitorScope): Prisma.QuizAttemptWhereInput {
+  const region = regionScopeClause(scope);
   return {
     status: "COMPLETED",
     user: {
       role: "MURID",
-      ...(scope.schoolWhere?.id
-        ? { schoolId: { in: scope.schoolWhere.id.in ?? [] } }
-        : {}),
+      ...(region ?? {}),
     },
   };
 }
@@ -63,15 +95,7 @@ export async function getMonitorSummary(scope: MonitorScope): Promise<MonitorSum
   const [sekolah, murid, guru, pengerjaan, agg, lulus] = await Promise.all([
     prisma.school.count({ where: schoolFilter(scope) }),
     prisma.user.count({ where: muridFilter(scope) }),
-    prisma.user.count({
-      where: {
-        role: "GURU",
-        deletedAt: null,
-        ...(scope.schoolWhere?.id
-          ? { schoolId: { in: scope.schoolWhere.id.in ?? [] } }
-          : { schoolId: { not: null } }),
-      },
-    }),
+    prisma.user.count({ where: guruFilter(scope) }),
     prisma.quizAttempt.count({ where: attemptFilter(scope) }),
     prisma.quizAttempt.aggregate({ _avg: { score: true }, where: attemptFilter(scope) }),
     prisma.quizAttempt.count({ where: { ...attemptFilter(scope), passed: true } }),
@@ -158,6 +182,9 @@ export async function listMonitorMurid(scope: MonitorScope) {
       major: true,
       educationLevel: true,
       createdAt: true,
+      rt: true,
+      rw: { select: { number: true, name: true } },
+      kelurahan: { select: { name: true } },
       school: {
         select: {
           id: true,
@@ -266,6 +293,8 @@ export async function getMonitorAttempt(scope: MonitorScope, attemptId: string) 
           classLevel: true,
           major: true,
           schoolId: true,
+          rwId: true,
+          kelurahanId: true,
           school: { select: { name: true, educationLevel: true } },
         },
       },
@@ -274,13 +303,15 @@ export async function getMonitorAttempt(scope: MonitorScope, attemptId: string) 
     },
   });
   if (!attempt || attempt.status !== "COMPLETED") return null;
-  if (attempt.user.schoolId == null && scope.schoolWhere?.id) return null;
-  if (
-    scope.schoolWhere?.id &&
-    attempt.user.schoolId != null &&
-    !schoolIdList(scope).includes(attempt.user.schoolId)
-  ) {
-    return null;
+  if (scope.schoolWhere?.id) {
+    const inSchool =
+      attempt.user.schoolId != null && schoolIdList(scope).includes(attempt.user.schoolId);
+    const inRw = attempt.user.rwId != null && scope.rwIds.includes(attempt.user.rwId);
+    const inKelurahan =
+      scope.role === "KELURAHAN" &&
+      attempt.user.kelurahanId != null &&
+      scope.kelurahanIds.includes(attempt.user.kelurahanId);
+    if (!inSchool && !inRw && !inKelurahan) return null;
   }
   return attempt;
 }

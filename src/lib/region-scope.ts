@@ -92,7 +92,7 @@ export async function resolveMonitorScope(user: UserRegion): Promise<MonitorScop
     const kel = kelurahan && kelurahan.id === rwKelurahanId ? kelurahan : null;
     return {
       role: "RW",
-      label: `RW ${rw.number} · ${kel?.name ?? "Kelurahan"}`,
+      label: `RW ${rw.number} · KELURAHAN ${kel?.name ?? "-"}`,
       kelurahanIds: [rwKelurahanId],
       rwIds: [rw.id],
       schoolWhere: { id: { in: schoolIds } },
@@ -116,7 +116,7 @@ export async function resolveMonitorScope(user: UserRegion): Promise<MonitorScop
     });
     return {
       role: "KELURAHAN",
-      label: `Kelurahan ${kelurahan.name}`,
+      label: `KELURAHAN ${kelurahan.name}`,
       kelurahanIds: [kelurahan.id],
       rwIds: rws.map((r) => r.id),
       schoolWhere: { id: { in: schoolIds } },
