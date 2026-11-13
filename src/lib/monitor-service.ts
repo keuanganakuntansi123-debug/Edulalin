@@ -26,24 +26,33 @@ export function schoolFilter(scope: MonitorScope): Prisma.SchoolWhereInput {
 /**
  * Filter cakupan wilayah untuk pengguna (murid/guru).
  *
- * Seseorang terpantau oleh RW/Kelurahan bila memenuhi salah satu:
- * 1. sekolahnya berada di wilayah tersebut, atau
- * 2. domisili RW/Kelurahan yang diisi saat registrasi/profil berada di wilayah itu.
+ * Dasar pemantauan adalah DOMISILI: murid/guru terpantau oleh RW/Kelurahan
+ * bila RW/Kelurahan domisilinya berada di wilayah tersebut. Lokasi sekolah
+ * hanya dipakai sebagai cadangan (fallback) untuk pengguna yang belum mengisi
+ * domisili, agar data lama tidak hilang dari pemantauan.
  *
- * Keduanya digabung dengan OR sehingga pemantauan benar-benar mencakup seluruh
- * murid & guru di wilayah tersebut tanpa menarik data wilayah lain.
  * `null` berarti cakupan global (mis. Polisi).
  */
 function regionScopeClause(scope: MonitorScope): Prisma.UserWhereInput | null {
   if (!scope.schoolWhere?.id) return null;
 
-  const clauses: Prisma.UserWhereInput[] = [
-    { schoolId: { in: scope.schoolWhere.id.in ?? [] } },
-  ];
-  if (scope.rwIds.length > 0) clauses.push({ rwId: { in: scope.rwIds } });
-  if (scope.role === "KELURAHAN" && scope.kelurahanIds.length > 0) {
-    clauses.push({ kelurahanId: { in: scope.kelurahanIds } });
+  const schoolIds = scope.schoolWhere.id.in ?? [];
+  const clauses: Prisma.UserWhereInput[] = [];
+
+  if (scope.role === "KELURAHAN") {
+    if (scope.kelurahanIds.length > 0) {
+      clauses.push({ kelurahanId: { in: scope.kelurahanIds } });
+    }
+    // Fallback: domisili belum diisi → pakai lokasi sekolah.
+    clauses.push({ AND: [{ kelurahanId: null }, { schoolId: { in: schoolIds } }] });
+  } else {
+    if (scope.rwIds.length > 0) {
+      clauses.push({ rwId: { in: scope.rwIds } });
+    }
+    // Fallback: domisili belum diisi → pakai lokasi sekolah.
+    clauses.push({ AND: [{ rwId: null }, { schoolId: { in: schoolIds } }] });
   }
+
   return { OR: clauses };
 }
 
@@ -304,14 +313,20 @@ export async function getMonitorAttempt(scope: MonitorScope, attemptId: string) 
   });
   if (!attempt || attempt.status !== "COMPLETED") return null;
   if (scope.schoolWhere?.id) {
-    const inSchool =
-      attempt.user.schoolId != null && schoolIdList(scope).includes(attempt.user.schoolId);
+    const schoolIds = schoolIdList(scope);
     const inRw = attempt.user.rwId != null && scope.rwIds.includes(attempt.user.rwId);
     const inKelurahan =
-      scope.role === "KELURAHAN" &&
       attempt.user.kelurahanId != null &&
       scope.kelurahanIds.includes(attempt.user.kelurahanId);
-    if (!inSchool && !inRw && !inKelurahan) return null;
+    // Fallback hanya berlaku bila domisili murid belum diisi.
+    const hasDomisili = attempt.user.rwId != null || attempt.user.kelurahanId != null;
+    const fallbackSchool =
+      !hasDomisili &&
+      attempt.user.schoolId != null &&
+      schoolIds.includes(attempt.user.schoolId);
+    const allowed =
+      scope.role === "KELURAHAN" ? inKelurahan || fallbackSchool : inRw || fallbackSchool;
+    if (!allowed) return null;
   }
   return attempt;
 }

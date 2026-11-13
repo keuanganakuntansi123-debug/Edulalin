@@ -149,6 +149,48 @@ export function CreateUserForm({
               Guru otomatis terhubung dengan sekolah & data murid terdaftar pada sekolah tersebut.
             </p>
           </div>
+          <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-3">
+            <div className="grid gap-2 sm:col-span-3">
+              <Label htmlFor="guru-kelurahan">Kelurahan Domisili</Label>
+              <Input
+                id="guru-kelurahan"
+                name="kelurahanName"
+                placeholder="Contoh: GUNUNG"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="guru-rw">RW Domisili</Label>
+              <Input
+                id="guru-rw"
+                name="rwNumber"
+                placeholder="Contoh: 01"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="guru-rt">RT Domisili</Label>
+              <Input
+                id="guru-rt"
+                name="rt"
+                placeholder="Contoh: 04"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground sm:col-span-3">
+              Opsional. Kelurahan & RW harus sudah terdaftar agar tersinkron dengan akun wilayah.
+              RT hanya informasi pendukung.
+            </p>
+          </div>
           <div className="grid gap-2">
             <Label htmlFor="guru-password">Password Sementara</Label>
             <div className="relative">
@@ -228,6 +270,48 @@ export function CreateUserForm({
                 e.target.value = e.target.value.toUpperCase();
               }}
             />
+          </div>
+          <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/60 p-3 sm:grid-cols-3">
+            <div className="grid gap-2 sm:col-span-3">
+              <Label htmlFor="polisi-kelurahan">Kelurahan Domisili</Label>
+              <Input
+                id="polisi-kelurahan"
+                name="kelurahanName"
+                placeholder="Contoh: GUNUNG"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="polisi-rw">RW Domisili</Label>
+              <Input
+                id="polisi-rw"
+                name="rwNumber"
+                placeholder="Contoh: 01"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <div className="grid gap-2">
+              <Label htmlFor="polisi-rt">RT Domisili</Label>
+              <Input
+                id="polisi-rt"
+                name="rt"
+                placeholder="Contoh: 04"
+                className="uppercase"
+                onChange={(e) => {
+                  e.target.value = e.target.value.toUpperCase();
+                }}
+              />
+            </div>
+            <p className="text-xs text-muted-foreground sm:col-span-3">
+              Opsional. Kelurahan & RW harus sudah terdaftar agar tersinkron dengan akun wilayah.
+              RT hanya informasi pendukung.
+            </p>
           </div>
           <div className="grid gap-2">
             <Label htmlFor="polisi-password">Password Sementara</Label>

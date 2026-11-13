@@ -25,6 +25,19 @@ async function toggleUserStatusAction(id: string) {
   await toggleUserStatus(id);
 }
 
+/** Ringkasan domisili: "RT 04 • RW 01 • Kel. GUNUNG". */
+function domisiliLabel(u: {
+  rt?: string | null;
+  rw?: { number: string } | null;
+  kelurahan?: { name: string } | null;
+}): string {
+  const parts: string[] = [];
+  if (u.rt) parts.push(`RT ${u.rt}`);
+  if (u.rw?.number) parts.push(`RW ${u.rw.number}`);
+  if (u.kelurahan?.name) parts.push(`Kel. ${u.kelurahan.name}`);
+  return parts.length ? parts.join(" • ") : "-";
+}
+
 export default async function AdminUsersPage({ searchParams }: Params) {
   await requireRole("ADMIN");
   const { tab: rawTab = "sekolah", q, school } = await searchParams;
@@ -42,12 +55,20 @@ export default async function AdminUsersPage({ searchParams }: Params) {
       },
       orderBy: { name: "asc" },
       take: 200,
-      include: { school: { select: { name: true } } },
+      include: {
+        school: { select: { name: true } },
+        kelurahan: { select: { name: true } },
+        rw: { select: { number: true } },
+      },
     }),
     prisma.user.findMany({
       where: { deletedAt: null, role: "POLISI" },
       orderBy: { name: "asc" },
-      include: { school: { select: { name: true } } },
+      include: {
+        school: { select: { name: true } },
+        kelurahan: { select: { name: true } },
+        rw: { select: { number: true } },
+      },
     }),
     prisma.user.findMany({
       where: { deletedAt: { not: null } },
@@ -92,7 +113,11 @@ export default async function AdminUsersPage({ searchParams }: Params) {
     },
     orderBy: { name: "asc" },
     take: 200,
-    include: { school: { select: { name: true } } },
+    include: {
+      school: { select: { name: true } },
+      kelurahan: { select: { name: true } },
+      rw: { select: { number: true } },
+    },
   });
 
   // Akun RW dan Kelurahan dikelola sebagai dua kategori terpisah.
@@ -189,6 +214,9 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                       <p className="mt-1 truncate text-xs text-muted-foreground">
                         {u.email} • {u.school?.name ?? "-"} • {u.subject ? `Mapel: ${u.subject}` : u.educationLevel ? levelDisplayLabel(u.educationLevel) : "-"}
                       </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        Domisili: {domisiliLabel(u)}
+                      </p>
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <Link href={`/dashboard/admin/users/${u.id}`}>
@@ -246,6 +274,9 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                         {u.email} • {u.school?.name ?? "-"} • {u.educationLevel ? levelDisplayLabel(u.educationLevel) : "-"}
                         {u.classLevel ? ` / ${u.classLevel}` : ""}
                       </p>
+                      <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                        Domisili: {domisiliLabel(u)}
+                      </p>
                     </div>
                     <div className="flex shrink-0 gap-2">
                       <Link href={`/dashboard/admin/users/${u.id}`}>
@@ -295,6 +326,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                       <th className="px-4 py-3">Nama</th>
                       <th className="px-4 py-3">Email</th>
                       <th className="px-4 py-3">Sekolah</th>
+                      <th className="px-4 py-3">Domisili</th>
                       <th className="px-4 py-3">Jenjang/Kelas</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Aksi</th>
@@ -306,6 +338,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                         <td className="px-4 py-3 font-medium">{u.name}</td>
                         <td className="px-4 py-3 text-muted-foreground">{u.email}</td>
                         <td className="px-4 py-3">{u.school?.name ?? "-"}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{domisiliLabel(u)}</td>
                         <td className="px-4 py-3">{u.educationLevel ? levelDisplayLabel(u.educationLevel) : "-"}{u.classLevel ? ` / ${u.classLevel}` : ""}</td>
                         <td className="px-4 py-3">
                           {u.status === "ACTIVE" ? <Badge variant="success">Aktif</Badge> : u.status === "PENDING" ? <Badge variant="warning">Pending</Badge> : <Badge variant="danger">Nonaktif</Badge>}
@@ -326,7 +359,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                     ))}
                     {murid.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">Tidak ada murid.</td>
+                        <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">Tidak ada murid.</td>
                       </tr>
                     )}
                   </tbody>
@@ -352,6 +385,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                       <th className="px-4 py-3">Nama Kesatuan</th>
                       <th className="px-4 py-3">Divisi / Bagian</th>
                       <th className="px-4 py-3">Sekolah</th>
+                      <th className="px-4 py-3">Domisili</th>
                       <th className="px-4 py-3">Status</th>
                       <th className="px-4 py-3">Aksi</th>
                     </tr>
@@ -365,6 +399,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                         <td className="px-4 py-3">{u.policeUnit ?? "-"}</td>
                         <td className="px-4 py-3">{u.policeDivision ?? "-"}</td>
                         <td className="px-4 py-3">{u.school?.name ?? "Satlantas / Umum"}</td>
+                        <td className="px-4 py-3 text-muted-foreground">{domisiliLabel(u)}</td>
                         <td className="px-4 py-3">
                           {u.status === "ACTIVE" ? <Badge variant="success">Aktif</Badge> : u.status === "PENDING" ? <Badge variant="warning">Pending</Badge> : <Badge variant="danger">Nonaktif</Badge>}
                         </td>
@@ -396,7 +431,7 @@ export default async function AdminUsersPage({ searchParams }: Params) {
                     ))}
                     {polisi.length === 0 && (
                       <tr>
-                        <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">Belum ada akun kepolisian.</td>
+                        <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">Belum ada akun kepolisian.</td>
                       </tr>
                     )}
                   </tbody>

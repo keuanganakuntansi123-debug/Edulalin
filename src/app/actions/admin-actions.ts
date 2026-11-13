@@ -9,6 +9,7 @@ import { removeStoredFile, fileUrl, readStoredBuffer } from "@/lib/storage";
 import { validateCategorySchoolMatch } from "@/lib/module-service";
 import { notifyNewModule } from "@/lib/notification-service";
 import { normalizeIdentityName, validateSchoolName } from "@/lib/constants";
+import { normalizeRtNumber, resolveRegionByName } from "@/lib/region-resolve";
 
 async function actorContext() {
   const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID");
@@ -390,6 +391,7 @@ export async function createGuruPolisi(formData: FormData) {
   // dan akun Kelurahan/RW wajib memiliki wilayah yang valid & aktif.
   let resolvedKelurahanId: string | null = null;
   let resolvedRwId: string | null = null;
+  let resolvedRt: string | null = null;
   if (targetRole === "KELURAHAN") {
     if (!kelurahanId) return { error: "Pilih kelurahan untuk akun Kelurahan" };
     const kelurahan = await prisma.kelurahan.findUnique({
@@ -412,6 +414,26 @@ export async function createGuruPolisi(formData: FormData) {
     resolvedKelurahanId = rw.kelurahanId;
     resolvedRwId = rw.id;
   }
+
+  // Domisili berbasis TEKS untuk Guru & Polisi (sama seperti registrasi murid).
+  // RT hanya informasional dan tidak membatasi akses.
+  if (targetRole === "GURU" || targetRole === "POLISI") {
+    const kelurahanName = String(formData.get("kelurahanName") ?? "");
+    const rwNumber = String(formData.get("rwNumber") ?? "");
+    const rt = String(formData.get("rt") ?? "");
+    if (kelurahanName.trim() || rwNumber.trim() || rt.trim()) {
+      const region = await resolveRegionByName({
+        kelurahanName,
+        rwNumber,
+        createMissingRw: true,
+      });
+      if (!region.ok) return { error: region.message };
+      resolvedKelurahanId = region.kelurahanId;
+      resolvedRwId = region.rwId;
+      resolvedRt = normalizeRtNumber(rt) || null;
+    }
+  }
+
   const { hashPassword } = await import("@/lib/password");
   const created = await prisma.user.create({
     data: {
@@ -422,6 +444,7 @@ export async function createGuruPolisi(formData: FormData) {
       schoolId,
       kelurahanId: resolvedKelurahanId,
       rwId: resolvedRwId,
+      rt: resolvedRt,
       educationLevel: (educationLevel as "SD" | "SMP" | "SMA" | "SMK" | "SIM" | null) ?? null,
       classLevel,
       subject,

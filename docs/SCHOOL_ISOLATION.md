@@ -89,23 +89,24 @@ sekolah per Kelurahan dan per RW dari satu database yang sama. Halaman
 `/dashboard/admin/wilayah/tracking` menampilkan data tersebut dengan filter
 Kelurahan, filter RW, dan pencarian nama wilayah.
 
-### Cakupan Pemantauan: Domisili + Sekolah
+### Cakupan Pemantauan: Domisili (utama) + Sekolah (fallback)
 
-Akun RW dan KELURAHAN memantau murid/guru berdasarkan **domisili** (kolom
-`rt`/`rwId`/`kelurahanId` pada user) *dan* lokasi sekolah, lihat
-`regionScopeClause()` di `src/lib/monitor-service.ts`:
+Akun RW dan KELURAHAN memantau murid/guru berdasarkan **domisili** — kolom
+`rwId`/`kelurahanId` pada user. Lokasi sekolah hanya dipakai sebagai
+cadangan bila domisili belum diisi, agar data lama tetap terpantau. Logikanya
+ada di `regionScopeClause()` pada `src/lib/monitor-service.ts`:
 
 | Peran     | Murid/guru yang terlihat |
 | --------- | ------------------------ |
-| RW        | sekolah di RW tersebut **atau** berdomisili di RW tersebut |
-| KELURAHAN | sekolah di kelurahan tersebut **atau** berdomisili di kelurahan tersebut (mencakup semua RW di dalamnya) |
+| RW        | berdomisili di RW tersebut; bila domisili kosong → sekolahnya di RW tersebut |
+| KELURAHAN | berdomisili di kelurahan tersebut (semua RW di dalamnya); bila domisili kosong → sekolahnya di kelurahan tersebut |
 | POLISI    | global (semua sekolah) |
 
-Klausa berbentuk `OR` antar sumber, sehingga murid yang bersekolah di luar
-wilayah tetapi berdomisili di dalam wilayah tetap terhitung, dan sebaliknya.
-Tidak ada klausa lintas kelurahan untuk akun RW, sehingga kebocoran data antar
-wilayah tetap nol. Daftar murid pada halaman pemantauan menampilkan kolom
-**Domisili** berformat `RT 04 • RW 01 • Kel. GUNUNG`.
+Akun RW tidak pernah mendapat klausa lintas kelurahan, sehingga kebocoran data
+antar wilayah nol. `src/lib/region-tracking.ts` memakai aturan yang sama
+sehingga angka tracking Admin identik dengan yang dilihat akun wilayah.
+Daftar murid pada halaman pemantauan menampilkan kolom **Domisili**
+berformat `RT 04 • RW 01 • Kel. GUNUNG`.
 
 ## Larangan
 

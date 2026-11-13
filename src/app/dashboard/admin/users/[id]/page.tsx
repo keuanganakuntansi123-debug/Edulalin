@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   BookMarked,
   KeyRound,
+  MapPin,
 } from "lucide-react";
 import { archiveUser, restoreUser, toggleUserStatus } from "@/app/actions/admin-actions";
 import { ActionForm } from "@/components/ui/action-form";
@@ -59,7 +60,11 @@ export default async function AdminUserDetailPage({
   const [user, attempts, progresses, logs] = await Promise.all([
     prisma.user.findUnique({
       where: { id },
-      include: { school: { select: { name: true, educationLevel: true } } },
+      include: {
+        school: { select: { name: true, educationLevel: true } },
+        kelurahan: { select: { name: true, city: true } },
+        rw: { select: { number: true, name: true } },
+      },
     }),
     prisma.quizAttempt.findMany({
       where: { userId: id },
@@ -190,6 +195,24 @@ export default async function AdminUserDetailPage({
               Tanggal Daftar: {user.createdAt.toLocaleDateString("id-ID", { day: "2-digit", month: "long", year: "numeric" })}
             </div>
             <div className="flex items-center gap-3"><Phone className="h-4 w-4 text-muted-foreground" /> Telepon: {identity(user.phone)}</div>
+            <div className="rounded-xl border border-border bg-muted/40 p-3">
+              <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                <MapPin className="h-4 w-4" /> Domisili
+              </p>
+              <div className="mt-2 grid gap-1 text-sm">
+                <span>RT: {identity(user.rt)}</span>
+                <span>RW: {user.rw ? `RW ${user.rw.number}` : "Belum dilengkapi"}</span>
+                <span>
+                  Kelurahan:{" "}
+                  {user.kelurahan
+                    ? `${user.kelurahan.name}${user.kelurahan.city ? `, ${user.kelurahan.city}` : ""}`
+                    : "Belum dilengkapi"}
+                </span>
+              </div>
+              <p className="mt-2 text-xs text-muted-foreground">
+                RT hanya informasi pendukung dan tidak membatasi akses.
+              </p>
+            </div>
             {!isArchived && (
               <div className="border-t border-border pt-3">
                 <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">

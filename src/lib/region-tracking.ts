@@ -48,7 +48,7 @@ export type RegionTrackingData = {
 };
 
 export async function getRegionTracking(): Promise<RegionTrackingData> {
-  const [kelurahanList, rwList, userGroups, schoolGroups] = await Promise.all([
+  const [kelurahanList, rwList, accountGroups, people, schoolList] = await Promise.all([
     prisma.kelurahan.findMany({
       orderBy: [{ city: "asc" }, { name: "asc" }],
       select: { id: true, name: true, city: true, status: true },
@@ -66,13 +66,16 @@ export async function getRegionTracking(): Promise<RegionTrackingData> {
     }),
     prisma.user.groupBy({
       by: ["role", "kelurahanId", "rwId"],
-      where: { deletedAt: null },
+      where: { deletedAt: null, role: { in: ["RW", "KELURAHAN"] } },
       _count: { _all: true },
     }),
-    prisma.school.groupBy({
-      by: ["kelurahanId", "rwId"],
+    prisma.user.findMany({
+      where: { deletedAt: null, role: { in: ["MURID", "GURU"] } },
+      select: { role: true, schoolId: true, kelurahanId: true, rwId: true },
+    }),
+    prisma.school.findMany({
       where: { deletedAt: null },
-      _count: { _all: true },
+      select: { id: true, kelurahanId: true, rwId: true },
     }),
   ]);
 
@@ -84,33 +87,64 @@ export async function getRegionTracking(): Promise<RegionTrackingData> {
   for (const k of kelurahanList) byKelurahan.set(k.id, emptyCounts());
   for (const r of rwList) byRw.set(r.id, emptyCounts());
 
-  for (const group of userGroups) {
+  // Akun pemantau dihitung dari wilayah kerja akun itu sendiri.
+  for (const group of accountGroups) {
     const count = group._count._all;
     const kelId = group.kelurahanId;
     const rwId = group.rwId;
 
     if (kelId && byKelurahan.has(kelId)) {
-      const bucket = byKelurahan.get(kelId)!;
-      if (group.role === "RW" || group.role === "KELURAHAN") bucket.accounts += count;
-      if (group.role === "MURID") bucket.murid += count;
-      if (group.role === "GURU") bucket.guru += count;
+      byKelurahan.get(kelId)!.accounts += count;
     }
 
     if (rwId && byRw.has(rwId)) {
-      const bucket = byRw.get(rwId)!;
-      if (group.role === "RW") bucket.accounts += count;
-      if (group.role === "MURID") bucket.murid += count;
-      if (group.role === "GURU") bucket.guru += count;
+      byRw.get(rwId)!.accounts += count;
     }
   }
 
-  for (const group of schoolGroups) {
-    const count = group._count._all;
-    if (group.kelurahanId && byKelurahan.has(group.kelurahanId)) {
-      byKelurahan.get(group.kelurahanId)!.schools += count;
+  // Sekolah dihitung dari lokasi sekolah.
+  for (const school of schoolList) {
+    if (school.kelurahanId && byKelurahan.has(school.kelurahanId)) {
+      byKelurahan.get(school.kelurahanId)!.schools += 1;
     }
-    if (group.rwId && byRw.has(group.rwId)) {
-      byRw.get(group.rwId)!.schools += count;
+    if (school.rwId && byRw.has(school.rwId)) {
+      byRw.get(school.rwId)!.schools += 1;
+    }
+  }
+
+  // Murid & guru dihitung dari DOMISILI; lokasi sekolah hanya fallback bila
+  // domisili belum diisi — sama seperti regionScopeClause() di monitor-service.
+  const schoolRegion = new Map<string, { kelurahanId: string | null; rwId: string | null }>();
+  for (const school of schoolList) {
+    schoolRegion.set(school.id, { kelurahanId: school.kelurahanId, rwId: school.rwId });
+  }
+
+  for (const person of people) {
+    const fromSchool = person.schoolId ? schoolRegion.get(person.schoolId) : undefined;
+    const kelurahanIds = new Set<string>();
+    const rwIds = new Set<string>();
+    if (person.kelurahanId) {
+      kelurahanIds.add(person.kelurahanId);
+    } else if (fromSchool?.kelurahanId) {
+      kelurahanIds.add(fromSchool.kelurahanId);
+    }
+    if (person.rwId) {
+      rwIds.add(person.rwId);
+    } else if (fromSchool?.rwId) {
+      rwIds.add(fromSchool.rwId);
+    }
+
+    for (const kelId of kelurahanIds) {
+      const bucket = byKelurahan.get(kelId);
+      if (!bucket) continue;
+      if (person.role === "MURID") bucket.murid += 1;
+      if (person.role === "GURU") bucket.guru += 1;
+    }
+    for (const rwId of rwIds) {
+      const bucket = byRw.get(rwId);
+      if (!bucket) continue;
+      if (person.role === "MURID") bucket.murid += 1;
+      if (person.role === "GURU") bucket.guru += 1;
     }
   }
 
