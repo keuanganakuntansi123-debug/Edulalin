@@ -5,6 +5,7 @@ import { logActivity } from "@/lib/audit";
 import { levelDisplayLabel, contentLevelsForMurid } from "@/lib/constants";
 import { canAccessSim } from "@/lib/module-service";
 import { QuizRunner } from "./quiz-runner";
+import { fileUrl } from "@/lib/file-url";
 
 export const instant = false;
 
@@ -42,7 +43,10 @@ export default async function QuizAttemptPage({
       ],
     },
     include: {
-      questions: { orderBy: { order: "asc" } },
+      questions: {
+        orderBy: { order: "asc" },
+        include: { imageFile: { select: { storedName: true } } },
+      },
       module: { select: { title: true } },
     },
   });
@@ -98,6 +102,7 @@ export default async function QuizAttemptPage({
         questions={quiz.questions.map((q) => ({
           id: q.id,
           text: q.text,
+          imageUrl: q.imageFile ? fileUrl(q.imageFile.storedName) : null,
           options: [
             { key: "A", text: q.optionA },
             { key: "B", text: q.optionB },

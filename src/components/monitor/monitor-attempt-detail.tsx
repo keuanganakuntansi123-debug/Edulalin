@@ -7,6 +7,7 @@ import { prisma } from "@/lib/prisma";
 import { AttemptDetailQuestions } from "@/components/quiz/attempt-detail-questions";
 import { getMonitorAttempt } from "@/lib/monitor-service";
 import type { MonitorScope } from "@/lib/region-scope";
+import { fileUrl } from "@/lib/file-url";
 
 /** Detail hasil kuis murid (read-only) untuk aktor pemantau. */
 export async function MonitorAttemptDetail({
@@ -24,6 +25,7 @@ export async function MonitorAttemptDetail({
   const questions = await prisma.quizQuestion.findMany({
     where: { quizId: attempt.quizId },
     orderBy: { order: "asc" },
+    include: { imageFile: { select: { storedName: true } } },
   });
 
   const questionViews = questions.map((q) => {
@@ -31,6 +33,7 @@ export async function MonitorAttemptDetail({
     return {
       id: q.id,
       text: q.text,
+      imageUrl: q.imageFile ? fileUrl(q.imageFile.storedName) : null,
       optionA: q.optionA,
       optionB: q.optionB,
       optionC: q.optionC,

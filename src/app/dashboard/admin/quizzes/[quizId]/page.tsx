@@ -28,7 +28,10 @@ export default async function AdminQuizDetailPage({
   const quiz = await prisma.quiz.findFirst({
     where: { id: quizId, deletedAt: null },
     include: {
-      questions: { orderBy: { order: "asc" } },
+      questions: {
+        orderBy: { order: "asc" },
+        include: { imageFile: { select: { storedName: true } } },
+      },
       quizToSchools: { include: { school: { select: { name: true } } } },
       module: { select: { title: true } },
       sourceFile: { select: { storedName: true, originalName: true } },
@@ -135,6 +138,14 @@ export default async function AdminQuizDetailPage({
                     </p>
                   ))}
                 </div>
+                {q.imageFile && (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={fileUrl(q.imageFile.storedName)}
+                    alt={`Gambar soal ${i + 1}`}
+                    className="mt-3 max-h-64 w-auto rounded-lg border border-border object-contain"
+                  />
+                )}
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>Bobot: {q.weight}</span>
                   {!q.correctOption && <Badge variant="warning">Belum ada kunci</Badge>}
@@ -172,6 +183,10 @@ export default async function AdminQuizDetailPage({
                       correctOption: editingQuestion.correctOption,
                       weight: editingQuestion.weight,
                       explanation: editingQuestion.explanation,
+                      imageFileId: editingQuestion.imageFileId,
+                      imageUrl: editingQuestion.imageFile
+                        ? fileUrl(editingQuestion.imageFile.storedName)
+                        : null,
                     }
                   : undefined
               }

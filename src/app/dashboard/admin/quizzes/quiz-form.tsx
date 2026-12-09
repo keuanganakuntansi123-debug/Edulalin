@@ -55,6 +55,7 @@ export function QuizForm({
   const [pdfFile, setPdfFile] = useState<UploadedMeta | null>(null);
   const [pdfResult, setPdfResult] = useState<PdfExtractResult | null>(null);
   const [educationLevel, setEducationLevel] = useState("SMA");
+  const [kind, setKind] = useState<"GENERAL" | "PRE_TEST" | "POST_TEST">("GENERAL");
   const [isSim, setIsSim] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewed, setReviewed] = useState<ReviewQuestion[] | null>(null);
@@ -96,6 +97,7 @@ export function QuizForm({
             description: String(formData.get("description") ?? ""),
             minScore: Number(formData.get("minScore") ?? 60),
             moduleId: String(formData.get("moduleId") ?? ""),
+            kind,
             schoolIds: formData.getAll("schoolIds").map(String),
             sourceFileId: pdfResult.fileId,
             educationLevel: effectiveLevel,
@@ -232,6 +234,25 @@ export function QuizForm({
             <Label htmlFor="minScore">Nilai Minimum</Label>
             <Input id="minScore" name="minScore" type="number" min={0} max={100} defaultValue={60} />
           </div>
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="kind">Jenis Kuis</Label>
+          <Select
+            id="kind"
+            name="kind"
+            value={kind}
+            onChange={(e) => setKind(e.target.value as "GENERAL" | "PRE_TEST" | "POST_TEST")}
+          >
+            <option value="GENERAL">Kuis Umum</option>
+            <option value="PRE_TEST">Pre-Test (sebelum modul)</option>
+            <option value="POST_TEST">Post-Test (setelah modul)</option>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {kind === "GENERAL"
+              ? "Kuis umum dapat dikerjakan kapan saja oleh murid."
+              : "Pre-Test/Post-Test wajib terikat ke satu modul dan tampil pada halaman modul murid."}
+          </p>
         </div>
 
         <MultiSchoolSelect

@@ -94,6 +94,8 @@ export default async function AdminQuizzesPage() {
                             ) : (
                               <Badge variant="secondary">Nonaktif</Badge>
                             )}
+                            {q.kind === "PRE_TEST" && <Badge variant="outline">Pre-Test</Badge>}
+                            {q.kind === "POST_TEST" && <Badge variant="outline">Post-Test</Badge>}
                           </div>
                           <p className="mt-1 text-xs text-muted-foreground">
                             {q.questions.length} soal • lulus ≥ {q.minScore}

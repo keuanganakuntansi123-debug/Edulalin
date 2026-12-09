@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { CheckCircle2, XCircle, Eye } from "lucide-react";
+import { CheckCircle2, XCircle, Eye, TrendingUp, TrendingDown, Minus, Target } from "lucide-react";
 import { PrintScoresClient } from "./print-scores-client";
 
 export const instant = false;
@@ -19,6 +19,7 @@ export default async function GuruQuizPage() {
     include: {
       user: {
         select: {
+          id: true,
           name: true,
           classLevel: true,
           major: true,
@@ -26,12 +27,30 @@ export default async function GuruQuizPage() {
           school: { select: { name: true } },
         },
       },
-      quiz: { select: { title: true, minScore: true } },
+      quiz: { select: { title: true, minScore: true, kind: true, moduleId: true, module: { select: { title: true } } } },
     },
   });
 
   const avg = attempts.length ? Math.round(attempts.reduce((a, x) => a + (x.score ?? 0), 0) / attempts.length) : null;
   const passCount = attempts.filter((a) => a.passed).length;
+
+  // Bandingkan skor pre-test vs post-test terbaik per murid per modul.
+  const cmpMap = new Map<string, { student: string; module: string; pre: number | null; post: number | null }>();
+  for (const a of attempts) {
+    if (a.quiz.kind !== "PRE_TEST" && a.quiz.kind !== "POST_TEST") continue;
+    const key = `${a.user.id}::${a.quiz.moduleId ?? a.quiz.title}`;
+    const entry = cmpMap.get(key) ?? {
+      student: a.user.name,
+      module: a.quiz.module?.title ?? a.quiz.title,
+      pre: null,
+      post: null,
+    };
+    if (a.quiz.kind === "PRE_TEST" && (entry.pre === null || (a.score ?? 0) > entry.pre)) entry.pre = a.score ?? 0;
+    if (a.quiz.kind === "POST_TEST" && (entry.post === null || (a.score ?? 0) > entry.post)) entry.post = a.score ?? 0;
+    cmpMap.set(key, entry);
+  }
+  const comparisons = [...cmpMap.values()].filter((c) => c.pre !== null || c.post !== null);
+  const improved = comparisons.filter((c) => c.pre !== null && c.post !== null && c.post - c.pre > 0).length;
 
   return (
     <div>
@@ -54,6 +73,60 @@ export default async function GuruQuizPage() {
           </Card>
         ))}
       </div>
+
+      {comparisons.length > 0 && (
+        <>
+          <h2 className="mt-8 flex items-center gap-2 text-lg font-semibold">
+            <Target className="h-5 w-5 text-primary" /> Perbandingan Pre-Test &amp; Post-Test
+            <span className="text-sm font-normal text-muted-foreground">
+              ({improved} murid meningkat)
+            </span>
+          </h2>
+          <div className="mt-4 overflow-x-auto rounded-xl border border-border">
+            <table className="w-full min-w-140 text-sm">
+              <thead className="whitespace-nowrap bg-muted text-left text-xs uppercase tracking-wide text-muted-foreground">
+                <tr>
+                  <th className="px-4 py-3">Murid</th>
+                  <th className="px-4 py-3">Modul</th>
+                  <th className="px-4 py-3">Pre-Test</th>
+                  <th className="px-4 py-3">Post-Test</th>
+                  <th className="px-4 py-3">Perubahan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {comparisons.map((c, i) => {
+                  const delta = c.pre !== null && c.post !== null ? c.post - c.pre : null;
+                  return (
+                    <tr key={i}>
+                      <td className="px-4 py-3 font-medium">{c.student}</td>
+                      <td className="px-4 py-3 text-muted-foreground">{c.module}</td>
+                      <td className="px-4 py-3">{c.pre ?? "-"}</td>
+                      <td className="px-4 py-3">{c.post ?? "-"}</td>
+                      <td className="px-4 py-3">
+                        {delta === null ? (
+                          <span className="text-muted-foreground">Belum lengkap</span>
+                        ) : delta > 0 ? (
+                          <span className="flex items-center gap-1 font-semibold text-emerald-600">
+                            <TrendingUp className="h-3.5 w-3.5" /> +{delta}
+                          </span>
+                        ) : delta < 0 ? (
+                          <span className="flex items-center gap-1 font-semibold text-red-600">
+                            <TrendingDown className="h-3.5 w-3.5" /> {delta}
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1 text-muted-foreground">
+                            <Minus className="h-3.5 w-3.5" /> 0
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
 
       <div className="mt-6 rounded-xl border border-border">
         <div className="flex items-center justify-between border-b border-border bg-slate-50 px-4 py-3">
@@ -84,6 +157,7 @@ export default async function GuruQuizPage() {
                 <th className="px-4 py-3">Murid</th>
                 <th className="px-4 py-3">Kelas / Jurusan</th>
                 <th className="px-4 py-3">Quiz</th>
+                <th className="px-4 py-3">Jenis</th>
                 <th className="px-4 py-3">Nilai</th>
                 <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Waktu</th>
@@ -102,6 +176,15 @@ export default async function GuruQuizPage() {
                   {a.user.major ? ` • ${a.user.major}` : ""}
                 </td>
                 <td className="px-4 py-3">{a.quiz.title}</td>
+                <td className="px-4 py-3">
+                  {a.quiz.kind === "GENERAL" ? (
+                    <span className="text-muted-foreground">Umum</span>
+                  ) : (
+                    <Badge variant={a.quiz.kind === "PRE_TEST" ? "secondary" : "success"}>
+                      {a.quiz.kind === "PRE_TEST" ? "Pre-Test" : "Post-Test"}
+                    </Badge>
+                  )}
+                </td>
                 <td className="px-4 py-3">
                   <span className={`font-semibold ${a.passed ? "text-emerald-600" : "text-red-600"}`}>
                     {a.score ?? 0}
@@ -131,7 +214,7 @@ export default async function GuruQuizPage() {
             ))}
             {attempts.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-muted-foreground">
+                <td colSpan={8} className="px-4 py-8 text-center text-muted-foreground">
                   Belum ada kuis yang dikerjakan murid.
                 </td>
               </tr>

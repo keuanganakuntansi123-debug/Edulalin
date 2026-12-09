@@ -153,6 +153,7 @@ export async function register(input: RegisterInput): Promise<AuthResult<{ redir
   // akun RW/Kelurahan selalu sinkron. RT hanya informasional.
   const region = await resolveRegionByName({
     kelurahanName: data.kelurahanName,
+    kelurahanCode: data.kelurahanCode,
     rwNumber: data.rwNumber,
     createMissingRw: true,
   });

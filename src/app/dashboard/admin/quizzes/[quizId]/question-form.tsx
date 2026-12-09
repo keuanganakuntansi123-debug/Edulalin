@@ -1,10 +1,14 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Input, Label, Select, Textarea } from "@/components/ui/form";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/components/ui/toaster";
+import { FileUpload } from "@/components/upload/file-upload";
+import { X } from "lucide-react";
+
+type UploadedMeta = { id: string; url: string; originalName: string; mimeType: string };
 
 export function QuestionForm({
   quizId,
@@ -23,11 +27,18 @@ export function QuestionForm({
     correctOption?: string | null;
     weight?: number;
     explanation?: string | null;
+    imageFileId?: string | null;
+    imageUrl?: string | null;
   };
 }) {
   const [pending, startTransition] = useTransition();
   const router = useRouter();
   const isEdit = !!defaultValues?.id;
+  const [image, setImage] = useState<UploadedMeta | null>(
+    defaultValues?.imageFileId && defaultValues?.imageUrl
+      ? { id: defaultValues.imageFileId, url: defaultValues.imageUrl, originalName: "Gambar soal", mimeType: "image/*" }
+      : null
+  );
 
   const submit = (formData: FormData) => {
     startTransition(async () => {
@@ -47,6 +58,34 @@ export function QuestionForm({
       <div className="grid gap-2">
         <Label htmlFor="text">Pertanyaan</Label>
         <Textarea id="text" name="text" placeholder="Teks pertanyaan" defaultValue={defaultValues?.text} required />
+      </div>
+
+      <div className="grid gap-2">
+        <Label>Gambar Soal (opsional)</Label>
+        {image ? (
+          <div className="flex items-center gap-3 rounded-lg border border-border bg-white p-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={image.url} alt="Gambar soal" className="h-16 w-16 rounded object-cover" />
+            <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{image.originalName}</span>
+            <button
+              type="button"
+              onClick={() => setImage(null)}
+              className="text-muted-foreground hover:text-red-600"
+              aria-label="Hapus gambar"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        ) : (
+          <FileUpload
+            kind="QUIZ_IMAGE"
+            accept="image/jpeg,image/png,image/webp"
+            label="Unggah Gambar Soal (JPG/PNG/WebP)"
+            onUploaded={(meta) => setImage(meta)}
+            onError={() => setImage(null)}
+          />
+        )}
+        <input type="hidden" name="imageFileId" value={image?.id ?? ""} />
       </div>
       {(["A", "B", "C", "D"] as const).map((opt) => (
         <div className="grid gap-2" key={opt}>

@@ -31,6 +31,10 @@ export default async function MuridProfilPage() {
             kelurahanName={user.kelurahan?.name ?? null}
             rwNumber={user.rw?.number ?? null}
             rt={user.rt}
+            kelurahanCode={user.kelurahan?.code ?? null}
+            provinceCode={user.kelurahan?.provinceCode ?? null}
+            cityCode={user.kelurahan?.cityCode ?? null}
+            districtCode={user.kelurahan?.districtCode ?? null}
             showSchoolInfo
           />
         </CardContent>

@@ -172,6 +172,7 @@ type UploadedFileRow = {
     | "MODULE_CONTENT"
     | "MODULE_THUMBNAIL"
     | "QUIZ_PDF"
+    | "QUIZ_IMAGE"
     | "AVATAR"
     | "SITE_IMAGE"
     | "SCHOOL_LOGO"
@@ -206,6 +207,7 @@ async function canAccessFile(
 ): Promise<boolean> {
   if (user.role === "ADMIN") return true;
   if (record.kind === "AVATAR") return record.ownerId === user.id;
+  if (record.kind === "QUIZ_IMAGE") return true;
 
   // MODULE_CONTENT: cek modul yang memakai file ini
   const moduleRef = await prisma.module.findFirst({

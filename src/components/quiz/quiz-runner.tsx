@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 type Q = {
   id: string;
   text: string;
+  imageUrl?: string | null;
   options: { key: "A" | "B" | "C" | "D"; text: string }[];
 };
 
@@ -118,6 +119,14 @@ export function QuizRunner({
             <p className="font-medium">
               <span className="mr-1 text-muted-foreground">{idx + 1}.</span> {q.text}
             </p>
+            {q.imageUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={q.imageUrl}
+                alt={`Gambar soal ${idx + 1}`}
+                className="mt-3 max-h-72 w-auto rounded-lg border border-border object-contain"
+              />
+            )}
             <div className="mt-3 grid gap-2">
               {q.options.map((opt) => {
                 const selected = answers[q.id] === opt.key;

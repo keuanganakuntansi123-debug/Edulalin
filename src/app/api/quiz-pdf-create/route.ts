@@ -12,6 +12,7 @@ const schema = z.object({
   description: z.string().optional(),
   minScore: z.coerce.number().int().min(0).max(100).default(60),
   moduleId: z.string().optional().nullable(),
+  kind: z.enum(["GENERAL", "PRE_TEST", "POST_TEST"]).default("GENERAL"),
   schoolIds: z.array(z.string()).default([]),
   sourceFileId: z.string().min(1),
   educationLevel: z.string().optional().nullable(),
@@ -64,6 +65,13 @@ export async function POST(req: NextRequest) {
   }
   const educationLevel = levelMatch.level;
 
+  if (data.kind !== "GENERAL" && !data.moduleId) {
+    return NextResponse.json(
+      { error: "Pre-Test dan Post-Test wajib terikat ke satu modul" },
+      { status: 400 }
+    );
+  }
+
   const file = await prisma.uploadedFile.findUnique({ where: { id: data.sourceFileId } });
   if (!file || file.kind !== "QUIZ_PDF") {
     return NextResponse.json({ error: "File PDF soal tidak ditemukan" }, { status: 404 });
@@ -114,6 +122,7 @@ export async function POST(req: NextRequest) {
         sourceType: "PDF",
         sourceFileId: file.id,
         moduleId: data.moduleId || null,
+        kind: data.kind,
         educationLevel,
         classLevel: null,
         minScore: data.minScore,

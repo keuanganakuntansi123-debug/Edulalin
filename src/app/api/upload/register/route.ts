@@ -30,6 +30,7 @@ const KINDS: FileKind[] = [
   "MODULE_CONTENT",
   "MODULE_THUMBNAIL",
   "QUIZ_PDF",
+  "QUIZ_IMAGE",
   "AVATAR",
   "SITE_IMAGE",
   "SCHOOL_LOGO",

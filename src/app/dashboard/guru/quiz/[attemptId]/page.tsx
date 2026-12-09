@@ -8,6 +8,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { AttemptDetailQuestions } from "@/components/quiz/attempt-detail-questions";
 import { PrintSingleAttemptButton } from "../print-scores-client";
+import { fileUrl } from "@/lib/file-url";
 
 export const instant = false;
 
@@ -42,6 +43,7 @@ export default async function GuruQuizAttemptDetailPage({
   const questions = await prisma.quizQuestion.findMany({
     where: { quizId: attempt.quizId },
     orderBy: { order: "asc" },
+    include: { imageFile: { select: { storedName: true } } },
   });
 
   const questionViews = questions.map((q) => {
@@ -49,6 +51,7 @@ export default async function GuruQuizAttemptDetailPage({
     return {
       id: q.id,
       text: q.text,
+      imageUrl: q.imageFile ? fileUrl(q.imageFile.storedName) : null,
       optionA: q.optionA,
       optionB: q.optionB,
       optionC: q.optionC,

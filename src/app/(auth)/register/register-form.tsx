@@ -8,6 +8,7 @@ import type { AuthActionState } from "@/app/actions/auth-actions";
 import { classOptionsForLevel } from "@/lib/constants";
 import { User, Mail, CalendarDays, School, Phone, Lock, Eye, EyeOff, Loader2, UserPlus, GraduationCap, BookMarked } from "lucide-react";
 import { MapPin } from "lucide-react";
+import { RegionCascader } from "@/components/region/region-cascader";
 
 export function RegisterForm({
   action,
@@ -154,60 +155,21 @@ export function RegisterForm({
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <div className="grid gap-2">
-          <Label htmlFor="kelurahanName">Kelurahan Domisili</Label>
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="kelurahanName"
-              name="kelurahanName"
-              placeholder="Contoh: GUNUNG"
-              className="pl-9 uppercase"
-              onChange={(e) => {
-                e.target.value = e.target.value.toUpperCase();
-              }}
-            />
-          </div>
-          {state?.errors?.kelurahanName && (
-            <p className="text-sm text-red-600">{state.errors.kelurahanName}</p>
-          )}
-        </div>
-        <div className="grid gap-2">
-          <Label htmlFor="rwNumber">RW Domisili</Label>
-          <div className="relative">
-            <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              id="rwNumber"
-              name="rwNumber"
-              placeholder="Contoh: 02"
-              className="pl-9 uppercase"
-              onChange={(e) => {
-                e.target.value = e.target.value.toUpperCase();
-              }}
-            />
-          </div>
-          {state?.errors?.rwNumber && <p className="text-sm text-red-600">{state.errors.rwNumber}</p>}
-        </div>
-      </div>
-
-      <div className="grid gap-2">
-        <Label htmlFor="rt">RT Domisili (opsional)</Label>
-        <div className="relative">
-          <MapPin className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            id="rt"
-            name="rt"
-            placeholder="Contoh: 05"
-            className="pl-9 uppercase"
-            onChange={(e) => {
-              e.target.value = e.target.value.toUpperCase();
-            }}
-          />
-        </div>
-        <p className="text-xs text-muted-foreground">
-          RT hanya sebagai data domisili dan tidak membatasi akses Anda.
+      <div className="rounded-xl border border-border bg-slate-50/60 p-4">
+        <p className="mb-3 flex items-center gap-2 text-sm font-semibold">
+          <MapPin className="h-4 w-4 text-primary" /> Domisili (Provinsi → RT)
         </p>
+        <RegionCascader idPrefix="register" />
+        <p className="mt-2 text-xs text-muted-foreground">
+          Pilih wilayah secara bertingkat. Pilihan menyesuaikan wilayah sebelumnya
+          dan tersinkron dengan data RW/Kelurahan. RT hanya data domisili.
+        </p>
+        {state?.errors?.kelurahanName && (
+          <p className="mt-2 text-sm text-red-600">{state.errors.kelurahanName}</p>
+        )}
+        {state?.errors?.rwNumber && (
+          <p className="mt-1 text-sm text-red-600">{state.errors.rwNumber}</p>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">

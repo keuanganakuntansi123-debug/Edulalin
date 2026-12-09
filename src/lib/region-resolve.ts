@@ -18,6 +18,8 @@ import { normalizeIdentityName } from "@/lib/constants";
 
 export type RegionResolveInput = {
   kelurahanName?: string | null;
+  /** Kode kelurahan (dari cascader wilayah) — pencocokan paling pasti. */
+  kelurahanCode?: string | null;
   rwNumber?: string | null;
   /** Kota opsional untuk mempersempit pencarian kelurahan. */
   city?: string | null;
@@ -117,8 +119,33 @@ export async function resolveRegionByName(
   input: RegionResolveInput
 ): Promise<RegionResolveResult> {
   const kelurahanName = normalizeIdentityName(input.kelurahanName);
+  const kelurahanCode = (input.kelurahanCode ?? "").trim();
   const rwNumber = normalizeRwNumber(input.rwNumber);
   const city = normalizeIdentityName(input.city);
+
+  // Bila cascader wilayah mengirim kode kelurahan, pilih langsung berdasarkan
+  // kode (unik) agar tidak ambigu walau nama kelurahan sama di kota berbeda.
+  if (kelurahanCode) {
+    const byCode = await prisma.kelurahan.findFirst({
+      where: { code: kelurahanCode, status: "ACTIVE" },
+      select: { id: true, name: true },
+    });
+    if (byCode) {
+      return resolveRwForKelurahan({
+        kelurahanId: byCode.id,
+        kelurahanName: byCode.name,
+        rwNumber,
+        createMissingRw: input.createMissingRw,
+      });
+    }
+    if (!kelurahanName) {
+      return {
+        ok: false,
+        field: "kelurahanName",
+        message: "Kelurahan yang dipilih tidak ditemukan. Pilih ulang wilayah Anda.",
+      };
+    }
+  }
 
   if (!kelurahanName) {
     if (rwNumber) {
@@ -169,60 +196,69 @@ export async function resolveRegionByName(
     };
   }
 
-  const kelurahan = matches[0];
+  return resolveRwForKelurahan({
+    kelurahanId: matches[0].id,
+    kelurahanName: matches[0].name,
+    rwNumber,
+    createMissingRw: input.createMissingRw,
+  });
+}
 
+/** Selesaikan relasi RW untuk kelurahan yang sudah pasti. */
+async function resolveRwForKelurahan(params: {
+  kelurahanId: string;
+  kelurahanName: string;
+  rwNumber: string;
+  createMissingRw?: boolean;
+}): Promise<RegionResolveResult> {
+  const { kelurahanId, kelurahanName, rwNumber, createMissingRw } = params;
   if (!rwNumber) {
     return {
       ok: true,
-      kelurahanId: kelurahan.id,
-      kelurahanName: kelurahan.name,
+      kelurahanId,
+      kelurahanName,
       rwId: null,
       rwNumber: null,
       rwName: null,
       createdRw: false,
     };
   }
-
   const existingRw = await prisma.rw.findFirst({
-    where: { kelurahanId: kelurahan.id, number: rwNumber },
+    where: { kelurahanId, number: rwNumber },
     select: { id: true, number: true, name: true },
   });
-
   if (existingRw) {
     return {
       ok: true,
-      kelurahanId: kelurahan.id,
-      kelurahanName: kelurahan.name,
+      kelurahanId,
+      kelurahanName,
       rwId: existingRw.id,
       rwNumber: existingRw.number,
       rwName: existingRw.name,
       createdRw: false,
     };
   }
-
-  if (!input.createMissingRw) {
+  if (!createMissingRw) {
     return {
       ok: false,
       field: "rwNumber",
-      message: `RW ${rwNumber} belum terdaftar di Kelurahan ${kelurahan.name}. Hubungi Admin untuk menambahkannya.`,
+      message: `RW ${rwNumber} belum terdaftar di Kelurahan ${kelurahanName}. Hubungi Admin untuk menambahkannya.`,
     };
   }
-
   const created = await prisma.rw.create({
     data: {
-      code: `RW-${kelurahan.id.slice(-6).toUpperCase()}-${rwNumber}`,
+      code: `RW-${kelurahanId.slice(-6).toUpperCase()}-${rwNumber}`,
       number: rwNumber,
       name: rwDisplayName(rwNumber),
-      kelurahanId: kelurahan.id,
+      kelurahanId,
       status: "ACTIVE",
     },
     select: { id: true, number: true, name: true },
   });
-
   return {
     ok: true,
-    kelurahanId: kelurahan.id,
-    kelurahanName: kelurahan.name,
+    kelurahanId,
+    kelurahanName,
     rwId: created.id,
     rwNumber: created.number,
     rwName: created.name,

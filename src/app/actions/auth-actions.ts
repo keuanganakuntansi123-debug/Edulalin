@@ -38,6 +38,7 @@ export async function registerAction(
     major: String(formData.get("major") ?? ""),
     phone: String(formData.get("phone") ?? "") || undefined,
     kelurahanName: String(formData.get("kelurahanName") ?? ""),
+    kelurahanCode: String(formData.get("kelurahanCode") ?? ""),
     rwNumber: String(formData.get("rwNumber") ?? ""),
     rt: String(formData.get("rt") ?? ""),
     password: String(formData.get("password") ?? ""),

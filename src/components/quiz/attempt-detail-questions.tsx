@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 export type AttemptQuestionView = {
   id: string;
   text: string;
+  imageUrl?: string | null;
   optionA: string;
   optionB: string;
   optionC: string;
@@ -45,6 +46,15 @@ export function AttemptDetailQuestions({ questions }: { questions: AttemptQuesti
                   )}
                 </Badge>
               </div>
+
+              {q.imageUrl && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={q.imageUrl}
+                  alt={`Gambar soal ${i + 1}`}
+                  className="mt-3 max-h-72 w-auto rounded-lg border border-border object-contain"
+                />
+              )}
 
               <div className="mt-3 grid gap-2 sm:grid-cols-2">
                 {(["A", "B", "C", "D"] as const).map((opt) => {

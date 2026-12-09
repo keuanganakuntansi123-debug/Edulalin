@@ -31,6 +31,13 @@ enum EducationLevel {
   SIM
 }
 
+/** Jenis kuis: umum, atau Pre-Test / Post-Test yang melekat pada satu modul. */
+enum QuizKind {
+  GENERAL
+  PRE_TEST
+  POST_TEST
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
@@ -81,6 +88,7 @@ enum SchoolStatus {
 enum FileKind {
   MODULE_CONTENT
   MODULE_THUMBNAIL
+  QUIZ_IMAGE
   QUIZ_PDF
   AVATAR
   SITE_IMAGE
@@ -175,27 +183,80 @@ model School {
 }
 
 /**
+ * Data wilayah administratif nasional (referensi, dikelola lewat dataset/seed).
+ * Bertingkat: Province (provinsi) → City (kota/kabupaten) → District
+ * (kecamatan) → Kelurahan (kelurahan/desa).
+ *
+ * `code` memakai kode BPS sehingga hirarki & pencarian wilayah konsisten di
+ * seluruh aktor (murid, guru, RW, Kelurahan). Data ini TIDAK dihapus saat
+ * seeding ulang — hanya di-upsert.
+ */
+model Province {
+  code      String   @id
+  name      String
+  createdAt DateTime @default(now())
+
+  cities City[]
+
+  @@index([name])
+}
+
+model City {
+  code       String @id
+  provinceCode String
+  name       String
+  type       String? // "KOTA" | "KABUPATEN"
+  createdAt  DateTime @default(now())
+
+  province    Province   @relation(fields: [provinceCode], references: [code], onDelete: Cascade)
+  districts   District[]
+
+  @@index([provinceCode])
+  @@index([name])
+}
+
+model District {
+  code     String @id
+  cityCode String
+  name     String
+  createdAt DateTime @default(now())
+
+  city      City       @relation(fields: [cityCode], references: [code], onDelete: Cascade)
+  kelurahan Kelurahan[]
+
+  @@index([cityCode])
+  @@index([name])
+}
+
+/**
  * Wilayah administratif: Kelurahan menaungi beberapa RW.
  * Satu sistem wilayah dipakai bersama oleh aktor RW, Kelurahan, sekolah,
  * guru, dan murid — bukan tabel terpisah per aktor.
  */
 model Kelurahan {
-  id         String       @id @default(cuid())
-  code       String       @unique
-  name       String
-  district   String?      // kecamatan
-  city       String
-  province   String
-  status     SchoolStatus @default(ACTIVE)
-  createdAt  DateTime     @default(now())
-  updatedAt  DateTime     @updatedAt
+  id           String       @id @default(cuid())
+  code         String       @unique
+  name         String
+  district     String?      // nama kecamatan (legacy text, tetap dipertahankan)
+  districtCode String?      // kode kecamatan (relasi ke District)
+  city         String
+  cityCode     String?      // kode kota/kabupaten (relasi ke City)
+  province     String
+  provinceCode String?      // kode provinsi (relasi ke Province)
+  status       SchoolStatus @default(ACTIVE)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
 
   rws       Rw[]
   schools   School[]
   users     User[]
+  districtRef District? @relation(fields: [districtCode], references: [code])
 
   @@unique([name, city])
   @@index([city])
+  @@index([cityCode])
+  @@index([districtCode])
+  @@index([provinceCode])
   @@index([status])
 }
 
@@ -437,6 +498,7 @@ model UploadedFile {
   quizSource          Quiz?      @relation("QuizSourceFile")
   schoolLogo          School?    @relation("SchoolLogoFile")
   articleImage        Article?   @relation("ArticleImageFile")
+  quizQuestionImage   QuizQuestion? @relation("QuizQuestionImage")
 
   @@index([ownerId])
   @@index([kind])
@@ -669,6 +731,7 @@ model Quiz {
   moduleId       String?
   sourceType     QuizSourceType @default(MANUAL)
   sourceFileId   String?      @unique
+  kind           QuizKind     @default(GENERAL)
   educationLevel EducationLevel
   classLevel     String?
   schoolId       String? // null => global
@@ -690,6 +753,7 @@ model Quiz {
   quizToSchools QuizToSchool[]
 
   @@index([moduleId])
+  @@index([kind])
   @@index([schoolId])
   @@index([educationLevel])
   @@index([status])
@@ -718,9 +782,11 @@ model QuizQuestion {
   explanation   String?
   order         Int      @default(0)
   createdAt     DateTime @default(now())
+  imageFileId   String?  @unique
 
   quiz    Quiz        @relation(fields: [quizId], references: [id])
   answers QuizAnswer[]
+  imageFile UploadedFile? @relation("QuizQuestionImage", fields: [imageFileId], references: [id])
 
   @@index([quizId])
 }

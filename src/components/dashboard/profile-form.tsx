@@ -7,6 +7,7 @@ import { toast } from "@/components/ui/toaster";
 import { FileUpload } from "@/components/upload/file-upload";
 import { X, Lock, Mail, KeyRound, Loader2 } from "lucide-react";
 import { PasswordInput } from "@/components/ui/password-input";
+import { RegionCascader } from "@/components/region/region-cascader";
 import { updateProfile, removeAvatar } from "@/app/actions/profile-actions";
 import { changeOwnPassword } from "@/app/actions/password-reset-actions";
 import { useRouter } from "next/navigation";
@@ -29,6 +30,10 @@ export function ProfileForm({
   kelurahanName,
   rwNumber,
   rt,
+  kelurahanCode,
+  provinceCode,
+  cityCode,
+  districtCode,
   regionLocked = false,
   regionLabel = "Wilayah Domisili",
   showSchoolInfo = true,
@@ -47,6 +52,10 @@ export function ProfileForm({
   kelurahanName?: string | null;
   rwNumber?: string | null;
   rt?: string | null;
+  kelurahanCode?: string | null;
+  provinceCode?: string | null;
+  cityCode?: string | null;
+  districtCode?: string | null;
   regionLocked?: boolean;
   regionLabel?: string;
   showSchoolInfo?: boolean;
@@ -208,52 +217,23 @@ export function ProfileForm({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <div className="grid gap-2">
-              <Label htmlFor="rt">RT</Label>
-              <Input
-                id="rt"
-                name="rt"
-                defaultValue={rt ?? ""}
-                placeholder="Contoh: 05"
-                className="uppercase"
-                onChange={(e) => {
-                  e.target.value = e.target.value.toUpperCase();
-                }}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="rwNumber">RW</Label>
-              <Input
-                id="rwNumber"
-                name="rwNumber"
-                defaultValue={rwNumber ?? ""}
-                placeholder="Contoh: 02"
-                className="uppercase"
-                onChange={(e) => {
-                  e.target.value = e.target.value.toUpperCase();
-                }}
-              />
-            </div>
-            <div className="grid gap-2">
-              <Label htmlFor="kelurahanName">Kelurahan</Label>
-              <Input
-                id="kelurahanName"
-                name="kelurahanName"
-                defaultValue={kelurahanName ?? ""}
-                placeholder="Contoh: GUNUNG"
-                className="uppercase"
-                onChange={(e) => {
-                  e.target.value = e.target.value.toUpperCase();
-                }}
-              />
-            </div>
-          </div>
+          <RegionCascader
+            idPrefix="profile"
+            defaultPath={{
+              provinceCode,
+              cityCode,
+              districtCode,
+              kelurahanCode,
+              kelurahanName,
+              rwNumber,
+              rt,
+            }}
+          />
         )}
         <p className="text-xs text-emerald-800">
           {regionLocked
             ? "Wilayah akun pemantau hanya dapat diubah oleh Admin agar cakupan data tetap akurat."
-            : "Tulis Kelurahan & RW domisili dengan HURUF KAPITAL agar data Anda tersinkronisasi dengan pemantau RW & Kelurahan. RT hanya informasional."}
+            : "Pilih wilayah secara bertingkat agar data domisili Anda tersinkronisasi dengan pemantau RW & Kelurahan. RT hanya informasional."}
         </p>
       </div>
 

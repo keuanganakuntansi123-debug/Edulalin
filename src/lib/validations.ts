@@ -18,6 +18,10 @@ export const registerSchema = z
       .string()
       .optional()
       .transform((v) => (v && v.trim() ? normalizeIdentityName(v) : "")),
+    kelurahanCode: z
+      .string()
+      .optional()
+      .transform((v) => (v && v.trim() ? v.trim().toUpperCase() : "")),
     rwNumber: z
       .string()
       .optional()
@@ -103,6 +107,7 @@ export const quizSchema = z.object({
   title: z.string().min(3, "Judul minimal 3 karakter"),
   description: z.string().optional(),
   moduleId: z.string().optional().nullable(),
+  kind: z.enum(["GENERAL", "PRE_TEST", "POST_TEST"]).default("GENERAL"),
   schoolId: z.string().optional().nullable(),
   educationLevel: z.string().optional().nullable(),
   minScore: z.coerce.number().int().min(0).max(100).default(60),
@@ -133,6 +138,7 @@ export const questionSchema = z.object({
   correctOption: z.enum(["A", "B", "C", "D"]).nullable().optional(),
   weight: z.coerce.number().int().positive().default(1),
   explanation: z.string().optional(),
+  imageFileId: z.string().optional().nullable(),
   order: z.coerce.number().int().default(0),
 });
 

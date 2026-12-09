@@ -11,6 +11,7 @@ const KINDS: FileKind[] = [
   "MODULE_CONTENT",
   "MODULE_THUMBNAIL",
   "QUIZ_PDF",
+  "QUIZ_IMAGE",
   "AVATAR",
   "SITE_IMAGE",
   "SCHOOL_LOGO",
@@ -45,6 +46,9 @@ export async function POST(req: NextRequest) {
   if (kind === "SCHOOL_LOGO" && user.role !== "ADMIN" && user.role !== "GURU") {
     return NextResponse.json({ error: "Hanya Admin dan Guru yang dapat mengunggah logo sekolah" }, { status: 403 });
   }
+  if (kind === "QUIZ_IMAGE" && user.role !== "ADMIN" && user.role !== "GURU") {
+    return NextResponse.json({ error: "Hanya Admin dan Guru yang dapat mengunggah gambar soal" }, { status: 403 });
+  }
   if (!(file instanceof File)) {
     return NextResponse.json({ error: "File tidak ditemukan" }, { status: 400 });
   }
@@ -65,7 +69,8 @@ export async function POST(req: NextRequest) {
     fKind !== "MODULE_CONTENT" &&
     fKind !== "MODULE_THUMBNAIL" &&
     fKind !== "AVATAR" &&
-    fKind !== "SCHOOL_LOGO"
+    fKind !== "SCHOOL_LOGO" &&
+    fKind !== "QUIZ_IMAGE"
   ) {
     return NextResponse.json({ error: "Tidak memiliki izin mengunggah tipe file ini" }, { status: 403 });
   }

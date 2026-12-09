@@ -20,6 +20,7 @@ import {
   KeyRound,
   ChevronRight,
   MapPin,
+  IdCard,
 } from "lucide-react";
 import type { Role } from "@/generated/prisma/client";
 import { cn } from "@/lib/utils";
@@ -34,6 +35,7 @@ const NAV: Record<Role, { section: string; items: NavItem[] }[]> = {
         { href: "/dashboard/admin", label: "Dashboard", icon: LayoutDashboard },
         { href: "/dashboard/admin/modules", label: "Kelola Modul", icon: BookOpen },
         { href: "/dashboard/admin/quizzes", label: "Kelola Kuis", icon: ClipboardList },
+        { href: "/dashboard/admin/sim", label: "Edukasi SIM", icon: IdCard },
         { href: "/dashboard/admin/users", label: "Kelola Pengguna", icon: Users },
         { href: "/dashboard/admin/password-requests", label: "Kelola Lupa Password", icon: KeyRound },
         { href: "/dashboard/admin/archived", label: "Pengguna Terhapus", icon: Archive },
@@ -58,6 +60,7 @@ const NAV: Record<Role, { section: string; items: NavItem[] }[]> = {
       items: [
         { href: "/dashboard/guru", label: "Dashboard", icon: LayoutDashboard },
         { href: "/dashboard/guru/modules", label: "Kelola Modul", icon: BookOpen },
+        { href: "/dashboard/guru/sim", label: "Edukasi SIM", icon: IdCard },
         { href: "/dashboard/guru/murid", label: "Monitoring Murid", icon: Users },
         { href: "/dashboard/guru/quiz", label: "Kelola Kuis", icon: ClipboardList },
         { href: "/dashboard/guru/reports", label: "Laporan", icon: BarChart3 },
@@ -133,6 +136,7 @@ const NAV: Record<Role, { section: string; items: NavItem[] }[]> = {
       items: [
         { href: "/dashboard/murid", label: "Dashboard", icon: LayoutDashboard },
         { href: "/dashboard/murid/materi", label: "Kelola Modul", icon: BookMarked },
+        { href: "/dashboard/murid/sim", label: "Edukasi SIM", icon: IdCard },
         { href: "/dashboard/murid/quiz", label: "Kelola Kuis", icon: ClipboardList },
         { href: "/dashboard/murid/progress", label: "Progress", icon: GraduationCap },
         { href: "/dashboard/murid/nilai", label: "Nilai", icon: Trophy },

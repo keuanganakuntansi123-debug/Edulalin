@@ -38,6 +38,7 @@ export async function updateProfile(formData: FormData) {
   if (formData.has("kelurahanName") || formData.has("rwNumber") || formData.has("rt")) {
     const region = await resolveRegionByName({
       kelurahanName: String(formData.get("kelurahanName") ?? ""),
+      kelurahanCode: String(formData.get("kelurahanCode") ?? ""),
       rwNumber: String(formData.get("rwNumber") ?? ""),
       createMissingRw: true,
     });

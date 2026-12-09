@@ -24,6 +24,7 @@ export default async function QuizPage() {
     where: {
       status: "ACTIVE",
       deletedAt: null,
+      kind: "GENERAL",
       AND: [
         // Kunci utama: jenjang konten harus cocok dengan jenjang murid
         // (SIM hanya untuk SMA/SMK). Kategori tidak bisa tercampur.

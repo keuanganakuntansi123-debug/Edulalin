@@ -218,6 +218,7 @@ export async function createQuiz(formData: FormData) {
     title: formData.get("title"),
     description: formData.get("description") || undefined,
     moduleId: formData.get("moduleId") || null,
+    kind: (formData.get("kind") as string) || "GENERAL",
     schoolId: formData.get("schoolId") || null,
     educationLevel: rawLevel,
     minScore: Number(formData.get("minScore") ?? 60),
@@ -228,6 +229,9 @@ export async function createQuiz(formData: FormData) {
     status: formData.get("status") || "ACTIVE",
   });
   if (!parsed.success) return { error: "Data tidak valid" };
+  if (parsed.data.kind !== "GENERAL" && !parsed.data.moduleId) {
+    return { error: "Pre-Test dan Post-Test wajib terikat ke satu modul" };
+  }
   if (schoolIds.length) {
     const count = await prisma.school.count({ where: { id: { in: schoolIds } } });
     if (count !== schoolIds.length) return { error: "Sekolah tujuan tidak valid" };
@@ -272,6 +276,7 @@ export async function addQuestion(formData: FormData) {
     correctOption: formData.get("correctOption"),
     weight: Number(formData.get("weight") ?? 1),
     explanation: formData.get("explanation") || undefined,
+    imageFileId: formData.get("imageFileId") || null,
     order: Number(formData.get("order") ?? 0),
   });
   if (!parsed.success) return { error: "Data tidak valid" };
@@ -671,6 +676,7 @@ export async function updateQuiz(id: string, formData: FormData) {
     title: formData.get("title"),
     description: formData.get("description") || undefined,
     moduleId: formData.get("moduleId") || null,
+    kind: (formData.get("kind") as string) || "GENERAL",
     schoolId: formData.get("schoolId") || null,
     minScore: Number(formData.get("minScore") ?? 60),
     maxAttempts: formData.get("maxAttempts") || null,
@@ -680,6 +686,9 @@ export async function updateQuiz(id: string, formData: FormData) {
     status: (formData.get("status") as string) || "ACTIVE",
   });
   if (!parsed.success) return { error: "Data tidak valid" };
+  if (parsed.data.kind !== "GENERAL" && !parsed.data.moduleId) {
+    return { error: "Pre-Test dan Post-Test wajib terikat ke satu modul" };
+  }
   if (schoolIds.length) {
     const count = await prisma.school.count({ where: { id: { in: schoolIds } } });
     if (count !== schoolIds.length) return { error: "Sekolah tujuan tidak valid" };
@@ -752,6 +761,7 @@ export async function editQuestion(id: string, formData: FormData) {
     correctOption: formData.get("correctOption") || null,
     weight: Number(formData.get("weight") ?? 1),
     explanation: formData.get("explanation") || undefined,
+    imageFileId: formData.get("imageFileId") || null,
     order: Number(formData.get("order") ?? 0),
   });
   if (!parsed.success) return { error: "Data tidak valid" };

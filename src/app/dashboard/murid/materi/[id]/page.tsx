@@ -4,11 +4,12 @@ import { requireRole } from "@/lib/guards";
 import { prisma } from "@/lib/prisma";
 import { getModuleForUser } from "@/lib/module-service";
 import { fileUrl } from "@/lib/storage";
-import { LEVEL_LABEL } from "@/lib/constants";
+import { LEVEL_LABEL, contentLevelsForMurid } from "@/lib/constants";
 import { SaveProgressForm } from "./save-progress";
 import { PdfAutoReader } from "./pdf-auto-reader";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { ModuleThumbnail } from "@/components/dashboard/module-thumbnail";
 import { ArrowLeft, Clock, FileText, Video, Link as LinkIcon } from "lucide-react";
 
@@ -37,6 +38,44 @@ export default async function ModuleDetailPage({
   const progress = await prisma.moduleProgress.findUnique({
     where: { moduleId_userId: { moduleId: mod.id, userId: user.id } },
   });
+
+  const levels = contentLevelsForMurid(user.educationLevel);
+  const attempts = await prisma.quiz.findMany({
+    where: {
+      moduleId: mod.id,
+      status: "ACTIVE",
+      deletedAt: null,
+      kind: { in: ["PRE_TEST", "POST_TEST"] },
+      educationLevel: { in: levels },
+      AND: [
+        {
+          OR: [
+            { schoolId: null, quizToSchools: { none: {} } },
+            ...(user.schoolId ? [{ schoolId: user.schoolId }] : []),
+            ...(user.schoolId ? [{ quizToSchools: { some: { schoolId: user.schoolId } } }] : []),
+          ],
+        },
+      ],
+    },
+    include: {
+      _count: { select: { questions: true } },
+      attempts: {
+        where: { userId: user.id },
+        orderBy: { startedAt: "desc" },
+        select: { id: true, status: true, score: true, passed: true },
+      },
+    },
+  });
+  const preTest = attempts.find((q) => q.kind === "PRE_TEST") ?? null;
+  const postTest = attempts.find((q) => q.kind === "POST_TEST") ?? null;
+  const bestScore = (q: typeof preTest) => {
+    if (!q) return null;
+    const completed = q.attempts.filter((a) => a.status === "COMPLETED");
+    if (!completed.length) return null;
+    return completed.reduce((max, a) => Math.max(max, a.score ?? 0), 0);
+  };
+  const preScore = bestScore(preTest);
+  const postScore = bestScore(postTest);
 
   const contentSource =
     mod.contentFileId && mod.contentFile
@@ -150,6 +189,101 @@ export default async function ModuleDetailPage({
           <SaveProgressForm moduleId={mod.id} currentProgress={progress?.progress ?? 0} />
         )}
       </div>
+
+      {(preTest || postTest) && (
+        <div className="mt-6 space-y-3">
+          <div>
+            <h2 className="text-lg font-semibold">Tes Kemampuan</h2>
+            <p className="text-sm text-muted-foreground">
+              Pre-Test dikerjakan sebelum mempelajari modul, Post-Test setelahnya. Bandingkan nilai untuk melihat kemajuan belajar.
+            </p>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <TestCard
+              title="Pre-Test"
+              subtitle="Sebelum mempelajari modul"
+              quiz={preTest}
+              score={preScore}
+            />
+            <TestCard
+              title="Post-Test"
+              subtitle="Setelah mempelajari modul"
+              quiz={postTest}
+              score={postScore}
+            />
+          </div>
+          {preScore != null && postScore != null && (
+            <div
+              className={`rounded-xl border p-4 text-sm ${
+                postScore >= preScore
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-800"
+                  : "border-amber-200 bg-amber-50 text-amber-800"
+              }`}
+            >
+              <p className="font-semibold">
+                Kemajuan belajar: {postScore - preScore >= 0 ? "+" : ""}
+                {postScore - preScore} poin
+              </p>
+              <p>
+                Nilai Pre-Test {preScore}/100 → Post-Test {postScore}/100.{" "}
+                {postScore >= preScore
+                  ? "Pemahaman Anda meningkat setelah belajar modul."
+                  : "Ayo pelajari kembali materi untuk meningkatkan pemahaman."}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
     </div>
+  );
+}
+
+function TestCard({
+  title,
+  subtitle,
+  quiz,
+  score,
+}: {
+  title: string;
+  subtitle: string;
+  quiz: { id: string; title: string; minScore: number; _count: { questions: number } } | null;
+  score: number | null;
+}) {
+  if (!quiz) {
+    return (
+      <Card>
+        <CardContent className="pt-5">
+          <p className="font-semibold">{title}</p>
+          <p className="text-xs text-muted-foreground">{subtitle}</p>
+          <p className="mt-3 text-sm text-muted-foreground">Belum tersedia untuk modul ini.</p>
+        </CardContent>
+      </Card>
+    );
+  }
+  return (
+    <Card>
+      <CardContent className="pt-5">
+        <div className="flex items-center justify-between">
+          <div>
+            <p className="font-semibold">{title}</p>
+            <p className="text-xs text-muted-foreground">{subtitle}</p>
+          </div>
+          {score != null && (
+            <span className="rounded-lg bg-primary/10 px-2.5 py-1 text-sm font-bold text-primary">
+              {score}/100
+            </span>
+          )}
+        </div>
+        <p className="mt-3 line-clamp-1 text-sm text-muted-foreground">{quiz.title}</p>
+        <p className="text-xs text-muted-foreground">
+          {quiz._count.questions} soal • lulus ≥ {quiz.minScore}
+        </p>
+        <Link href={`/dashboard/murid/quiz/${quiz.id}`} className="mt-3 block">
+          <Button className="w-full" size="sm">
+            {score != null ? "Kerjakan Ulang" : `Mulai ${title}`}
+          </Button>
+        </Link>
+      </CardContent>
+    </Card>
   );
 }

@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { RegionManager } from "./region-manager";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { Activity } from "lucide-react";
+import { Activity, MapPinned } from "lucide-react";
 
 export const instant = false;
 
@@ -31,11 +31,18 @@ export default async function AdminWilayahPage() {
             RW/Kelurahan dalam satu database terpadu.
           </p>
         </div>
-        <Link href="/dashboard/admin/wilayah/tracking">
-          <Button size="sm">
-            <Activity className="h-4 w-4" /> Tracking / Pemantauan
-          </Button>
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link href="/dashboard/admin/wilayah/data">
+            <Button size="sm" variant="outline">
+              <MapPinned className="h-4 w-4" /> Data Wilayah
+            </Button>
+          </Link>
+          <Link href="/dashboard/admin/wilayah/tracking">
+            <Button size="sm">
+              <Activity className="h-4 w-4" /> Tracking / Pemantauan
+            </Button>
+          </Link>
+        </div>
       </div>
       <div className="mt-6">
         <RegionManager
