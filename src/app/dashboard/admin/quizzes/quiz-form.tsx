@@ -103,6 +103,7 @@ export function QuizForm({
             educationLevel: effectiveLevel,
             shuffle: formData.get("shuffle") === "on",
             showDiscussion: formData.get("showDiscussion") === "on",
+            showResult: formData.get("showResult") === "on",
             questions,
           }),
         });
@@ -171,6 +172,7 @@ export function QuizForm({
         optionD: q.optionD,
         answer: q.answer ?? null,
         explanation: q.explanation ?? null,
+        answerSource: q.answerSource ?? null,
       }));
       setPdfResult({ fileId: data.fileId, originalName: data.originalName, extracted: data.extracted, questions });
       if (data.extracted === 0) {
@@ -390,6 +392,9 @@ export function QuizForm({
         </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" name="showDiscussion" defaultChecked /> Tampilkan pembahasan
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" name="showResult" defaultChecked /> Tampilkan nilai setelah dikerjakan
         </label>
 
         <Button type="submit" className="w-full" disabled={pending || (mode === "pdf" && !pdfResult)}>

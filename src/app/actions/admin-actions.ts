@@ -10,6 +10,17 @@ import { validateCategorySchoolMatch } from "@/lib/module-service";
 import { notifyNewModule } from "@/lib/notification-service";
 import { normalizeIdentityName, validateSchoolName } from "@/lib/constants";
 import { normalizeRtNumber, resolveRegionByName } from "@/lib/region-resolve";
+import type { ZodError } from "zod";
+
+/** Pesan kesalahan validasi yang jelas (menyertakan kolom & alasan). */
+function describeZodError(error: ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return "Data tidak valid";
+  const path = issue.path
+    .map((p) => (typeof p === "number" ? `#${p + 1}` : String(p)))
+    .join(" · ");
+  return path ? `${path}: ${issue.message}` : issue.message;
+}
 
 async function actorContext() {
   const user = await requireRole("ADMIN", "GURU", "POLISI", "MURID");
@@ -53,7 +64,7 @@ export async function createModule(formData: FormData) {
     order: Number(formData.get("order") ?? 0),
     status: formData.get("status") || "ACTIVE",
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   const moduleData = omitKey(omitKey(parsed.data, "isSim"), "educationLevel");
 
   // Validasi sekolah tujuan benar-benar terdaftar
@@ -130,7 +141,7 @@ export async function updateModule(id: string, formData: FormData) {
     order: Number(formData.get("order") ?? 0),
     status: formData.get("status") || "ACTIVE",
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   const moduleData = omitKey(omitKey(parsed.data, "isSim"), "educationLevel");
 
   const existing = await prisma.module.findUnique({ where: { id } });
@@ -228,7 +239,7 @@ export async function createQuiz(formData: FormData) {
     showDiscussion: formData.get("showDiscussion") === "on",
     status: formData.get("status") || "ACTIVE",
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   if (parsed.data.kind !== "GENERAL" && !parsed.data.moduleId) {
     return { error: "Pre-Test dan Post-Test wajib terikat ke satu modul" };
   }
@@ -279,7 +290,7 @@ export async function addQuestion(formData: FormData) {
     imageFileId: formData.get("imageFileId") || null,
     order: Number(formData.get("order") ?? 0),
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   const q = await prisma.quizQuestion.create({ data: parsed.data });
   fireActivity({
     actorId: user.id,
@@ -387,7 +398,11 @@ export async function createGuruPolisi(formData: FormData) {
     normalizeIdentityName((formData.get("policeDivision") as string) || "") || null;
   const subject = normalizeIdentityName((formData.get("subject") as string) || "") || null;
   if (name.length < 2 || !email.includes("@") || password.length < 8) {
-    return { error: "Data tidak valid" };
+    const problems: string[] = [];
+    if (name.length < 2) problems.push("Nama minimal 2 karakter");
+    if (!email.includes("@")) problems.push("Email tidak valid");
+    if (password.length < 8) problems.push("Kata sandi minimal 8 karakter");
+    return { error: problems.join(", ") };
   }
   const existing = await prisma.user.findUnique({ where: { email } });
   if (existing) return { error: "Email sudah terdaftar" };
@@ -647,7 +662,8 @@ export async function createQuizFromPdf(formData: FormData) {
         optionB: q.optionB,
         optionC: q.optionC,
         optionD: q.optionD,
-        correctOption: null,
+        correctOption: q.answer ?? null,
+        explanation: q.explanation ?? null,
         order: idx + 1,
       })),
     });
@@ -685,7 +701,7 @@ export async function updateQuiz(id: string, formData: FormData) {
     showDiscussion: formData.get("showDiscussion") === "on",
     status: (formData.get("status") as string) || "ACTIVE",
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   if (parsed.data.kind !== "GENERAL" && !parsed.data.moduleId) {
     return { error: "Pre-Test dan Post-Test wajib terikat ke satu modul" };
   }
@@ -764,7 +780,7 @@ export async function editQuestion(id: string, formData: FormData) {
     imageFileId: formData.get("imageFileId") || null,
     order: Number(formData.get("order") ?? 0),
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   const { quizId, ...rest } = parsed.data;
   // id dari argumen (path) lebih dipercaya daripada form
   const q = await prisma.quizQuestion.update({ where: { id }, data: { ...rest, quizId } });
@@ -880,7 +896,7 @@ export async function updateSchool(id: string, formData: FormData) {
     province: formData.get("province"),
     status: formData.get("status") || "ACTIVE",
   });
-  if (!parsed.success) return { error: "Data tidak valid" };
+  if (!parsed.success) return { error: describeZodError(parsed.error) };
   // Perbarui data sekolah tanpa menyentuh kolom internal `code` (NPSN dihapus dari UI).
   const { code: _internalCode, ...updates } = parsed.data;
   void _internalCode;

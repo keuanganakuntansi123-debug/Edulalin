@@ -21,18 +21,39 @@ const schema = z.object({
   showResult: z.boolean().default(true),
   questions: z
     .array(
-      z.object({
-        text: z.string().min(3),
-        optionA: z.string().min(1),
-        optionB: z.string().min(1),
-        optionC: z.string().min(1),
-        optionD: z.string().min(1),
-        answer: z.enum(["A", "B", "C", "D"]).optional().nullable(),
-        explanation: z.string().optional().nullable(),
-      })
+      z
+        .object({
+          text: z.string().trim().min(3, "Teks soal minimal 3 karakter"),
+          optionA: z.string().trim().min(1, "Opsi A wajib diisi"),
+          optionB: z.string().trim().min(1, "Opsi B wajib diisi"),
+          optionC: z.string().trim().min(1, "Opsi C wajib diisi"),
+          optionD: z.string().trim().optional().default(""),
+          answer: z.enum(["A", "B", "C", "D"]).optional().nullable(),
+          explanation: z.string().optional().nullable(),
+        })
+        .refine((q) => [q.optionA, q.optionB, q.optionC, q.optionD].filter((o) => o && o.trim()).length >= 3, {
+          message: "Setiap soal minimal memiliki 3 opsi jawaban (A, B, C)",
+        })
+        .refine(
+          (q) => {
+            if (!q.answer) return true;
+            const value = { A: q.optionA, B: q.optionB, C: q.optionC, D: q.optionD }[q.answer];
+            return Boolean(value && value.trim());
+          },
+          { message: "Kunci jawaban menunjuk opsi yang kosong" }
+        )
     )
     .optional(),
 });
+
+function describeZodError(error: z.ZodError): string {
+  const issue = error.issues[0];
+  if (!issue) return "Data tidak valid";
+  const path = issue.path
+    .map((p) => (typeof p === "number" ? `Soal #${p + 1}` : String(p)))
+    .join(" · ");
+  return path ? `${path}: ${issue.message}` : issue.message;
+}
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -45,10 +66,10 @@ export async function POST(req: NextRequest) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Data tidak valid" }, { status: 400 });
+    return NextResponse.json({ error: "Format data tidak valid (JSON rusak)" }, { status: 400 });
   }
   const parsed = schema.safeParse(body);
-  if (!parsed.success) return NextResponse.json({ error: "Data tidak valid" }, { status: 400 });
+  if (!parsed.success) return NextResponse.json({ error: describeZodError(parsed.error) }, { status: 400 });
 
   const data = parsed.data;
   // Validasi sekolah tujuan terdaftar

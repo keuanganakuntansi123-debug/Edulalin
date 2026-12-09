@@ -26,11 +26,13 @@ export function QuizRunner({
   questions,
   minScore,
   showDiscussion,
+  showResult,
 }: {
   attemptId: string;
   questions: Q[];
   minScore: number;
   showDiscussion: boolean;
+  showResult: boolean;
 }) {
   const [answers, setAnswers] = useState<Record<string, "A" | "B" | "C" | "D">>({});
   const [result, setResult] = useState<Result | null>(null);
@@ -59,6 +61,25 @@ export function QuizRunner({
   };
 
   if (result) {
+    if (!showResult) {
+      return (
+        <Card className="mt-6 border-2" style={{ borderColor: "#059669" }}>
+          <CardContent className="pt-8 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full text-3xl">✅</div>
+            <h2 className="mt-4 text-2xl font-bold">Jawaban terkirim</h2>
+            <p className="mt-1 text-muted-foreground">
+              Jawabanmu sudah tersimpan dan dinilai otomatis. Nilai akan tampil pada halaman Nilai.
+            </p>
+            <div className="mt-4 flex justify-center gap-3">
+              <Button variant="outline" onClick={() => router.push("/dashboard/murid/quiz")}>
+                Kembali ke Daftar Quiz
+              </Button>
+              <Button onClick={() => router.push("/dashboard/murid/nilai")}>Lihat Nilai</Button>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
     return (
       <Card className="mt-6 border-2" style={{ borderColor: result.passed ? "#059669" : "#dc2626" }}>
         <CardContent className="pt-8 text-center">

@@ -89,8 +89,14 @@ export function QuestionForm({
       </div>
       {(["A", "B", "C", "D"] as const).map((opt) => (
         <div className="grid gap-2" key={opt}>
-          <Label htmlFor={`option${opt}`}>Opsi {opt}</Label>
-          <Input id={`option${opt}`} name={`option${opt}`} placeholder={`Jawaban ${opt}`} defaultValue={defaultValues?.[`option${opt}`] ?? ""} required />
+          <Label htmlFor={`option${opt}`}>Opsi {opt}{opt === "D" ? " (opsional)" : ""}</Label>
+          <Input
+            id={`option${opt}`}
+            name={`option${opt}`}
+            placeholder={`Jawaban ${opt}`}
+            defaultValue={defaultValues?.[`option${opt}`] ?? ""}
+            required={opt !== "D"}
+          />
         </div>
       ))}
       <div className="grid grid-cols-2 gap-4">

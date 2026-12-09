@@ -18,6 +18,7 @@ function toReviewQuestions(questions: ParsedQuestion[]) {
     optionD: q.optionD,
     answer: q.answer ?? null,
     explanation: q.explanation ?? null,
+    answerSource: q.answerSource ?? null,
   }));
 }
 
@@ -42,7 +43,7 @@ export async function POST(req: NextRequest) {
   if (!quiz) return NextResponse.json({ error: "Kuis tidak ditemukan" }, { status: 404 });
   if (quiz.status !== "DRAFT") {
     return NextResponse.json(
-      { error: "Hanya kuis draf yang dapat diganti file PDF. Ardupkan kuis atau buat draf baru." },
+      { error: "Hanya kuis draf yang dapat diganti file PDF. Arsipkan kuis atau buat draf baru." },
       { status: 409 }
     );
   }

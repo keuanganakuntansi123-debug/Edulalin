@@ -26,7 +26,9 @@ export async function submitQuiz(
   input: { attemptId: string; answers: { questionId: string; selectedOption: "A" | "B" | "C" | "D" }[] }
 ): Promise<QuizResult> {
   const parsed = submitQuizSchema.safeParse(input);
-  if (!parsed.success) return { success: false, message: "Data tidak valid" };
+  if (!parsed.success) {
+    return { success: false, message: "Jawaban tidak valid: periksa kembali pilihan yang dipilih." };
+  }
 
   const { attemptId, answers } = parsed.data;
 

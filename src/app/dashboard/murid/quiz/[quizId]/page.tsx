@@ -103,15 +103,18 @@ export default async function QuizAttemptPage({
           id: q.id,
           text: q.text,
           imageUrl: q.imageFile ? fileUrl(q.imageFile.storedName) : null,
-          options: [
-            { key: "A", text: q.optionA },
-            { key: "B", text: q.optionB },
-            { key: "C", text: q.optionC },
-            { key: "D", text: q.optionD },
-          ],
+          options: (
+            [
+              { key: "A", text: q.optionA },
+              { key: "B", text: q.optionB },
+              { key: "C", text: q.optionC },
+              { key: "D", text: q.optionD },
+            ] as const
+          ).filter((o) => o.text.trim().length > 0),
         }))}
         minScore={quiz.minScore}
         showDiscussion={quiz.showDiscussion}
+        showResult={quiz.showResult}
       />
     </div>
   );

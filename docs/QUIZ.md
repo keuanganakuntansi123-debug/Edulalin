@@ -46,3 +46,29 @@ SMA/SMK, dan murid < 17 tahun diblokir memulai kuis SIM (`canAccessSim`).
 - Admin/GURU/POLISI melihat agregasi attempt: jumlah attempt, rata-rata
   skor, pass rate, distribusi skor (chart) — semua data disaring sesuai
   scope (GURU = sekolah sendiri; POLISI = lintas sekolah read-only).
+
+  ## Impor Soal dari PDF & Deteksi Kunci Otomatis
+
+  Admin membuat kuis PDF lewat `POST /api/quiz-pdf-create` (draft) atau
+  `/api/extract-pdf` (pratinjau). Ekstraksi memakai `src/lib/pdf-parser.ts`
+  dengan **pdfjs-dist** (bukan hanya teks polos) sehingga metadata font dan
+  warna teks dapat dibaca.
+
+  Deteksi kunci jawaban berurutan berdasarkan tingkat keyakinan:
+
+  1. **Blok kunci eksplisit** di akhir dokumen — `Kunci Jawaban: 1. A 2. B`,
+    `Kunci: 1-A, 2-B`, atau baris pasangan `1. B`.
+  2. **Kunci inline** setelah opsi — `Jawaban: B` / `Kunci: C`.
+  3. **Opsi berwarna** — tepat satu opsi bukan hitam/abu sementara sisanya
+    hitam (mis. kunci dicetak merah/hijau).
+  4. **Cetak tebal** — tepat satu opsi memakai font berbeda dari mayoritas
+    (font baris = font mayoritas tiap pecahan teks).
+
+  Sistem **tidak menebak**: bila lebih dari satu opsi berbeda warna/font,
+  kunci dibiarkan kosong dan ditandai «Kunci belum terdeteksi» pada pratinjau.
+  Setiap hasil mencatat `answerSource` (`key` | `inline` | `color` | `bold`)
+  agar admin tahu darimana kunci terbaca.
+
+  Soal minimal 3 opsi (A–C) diperbolehkan; opsi D kosong. Pratinjau & edit
+  tersedia di `PdfReviewModal`/`DraftPdfTools`; kuis tetap **DRAFT** hingga
+  semua soal punya `correctOption` sebelum `publishQuiz` mengizinkan terbit.

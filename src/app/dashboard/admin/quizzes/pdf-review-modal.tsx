@@ -16,7 +16,15 @@ export type ReviewQuestion = {
   optionD: string;
   answer?: string | null;
   explanation?: string | null;
+  answerSource?: "bold" | "key" | "inline" | "color" | null;
   changed?: boolean;
+};
+
+const SOURCE_LABEL: Record<"bold" | "key" | "inline" | "color", string> = {
+  bold: "Kunci dari cetak tebal",
+  color: "Kunci dari warna teks",
+  key: "Kunci dari daftar kunci",
+  inline: "Kunci dari teks «Jawaban»",
 };
 
 export type PdfReviewResult = {
@@ -62,6 +70,7 @@ async function reuploadPdf(
         optionD: q.optionD,
         answer: q.answer ?? null,
         explanation: q.explanation ?? null,
+        answerSource: q.answerSource ?? null,
       })),
     },
   };
@@ -197,7 +206,13 @@ export function PdfReviewModal({
                 <div key={idx} className="rounded-xl border border-slate-200 bg-white p-3">
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold text-muted-foreground">Soal {idx + 1}</span>
-                    {q.changed && <Badge variant="warning">Diedit</Badge>}
+                    <div className="flex items-center gap-1.5">
+                      {q.answerSource && !q.changed && (
+                        <Badge variant="success">{SOURCE_LABEL[q.answerSource]}</Badge>
+                      )}
+                      {q.changed && <Badge variant="warning">Diedit</Badge>}
+                      {!q.answer && <Badge variant="warning">Kunci belum terdeteksi</Badge>}
+                    </div>
                   </div>
                   <div className="grid gap-1.5">
                     <Input
@@ -277,7 +292,7 @@ export function PdfReviewModal({
             {sourceUrl && (
               <Button type="button" size="sm" variant="ghost" onClick={() => setTab(tab === "pdf" ? "soal" : "pdf")}>
                 <Eye className="h-4 w-4" />
-                {tab === "pdf" ? "Vai ke Hasil" : "Vai ke PDF"}
+                {tab === "pdf" ? "Ke Hasil Ekstraksi" : "Ke PDF Asli"}
               </Button>
             )}
             <Button type="button" disabled={pending} onClick={() => { onUpdated(questions); onClose(); }}>

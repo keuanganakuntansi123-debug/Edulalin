@@ -128,19 +128,32 @@ export const articleSchema = z.object({
   authorName: z.string().optional().nullable(),
 });
 
-export const questionSchema = z.object({
-  quizId: z.string().min(1),
-  text: z.string().min(3),
-  optionA: z.string().min(1),
-  optionB: z.string().min(1),
-  optionC: z.string().min(1),
-  optionD: z.string().min(1),
-  correctOption: z.enum(["A", "B", "C", "D"]).nullable().optional(),
-  weight: z.coerce.number().int().positive().default(1),
-  explanation: z.string().optional(),
-  imageFileId: z.string().optional().nullable(),
-  order: z.coerce.number().int().default(0),
-});
+export const questionSchema = z
+  .object({
+    quizId: z.string().min(1),
+    text: z.string().trim().min(3, "Teks soal minimal 3 karakter"),
+    optionA: z.string().trim().min(1, "Opsi A wajib diisi"),
+    optionB: z.string().trim().min(1, "Opsi B wajib diisi"),
+    optionC: z.string().trim().min(1, "Opsi C wajib diisi"),
+    optionD: z.string().trim().optional().default(""),
+    correctOption: z.enum(["A", "B", "C", "D"]).nullable().optional(),
+    weight: z.coerce.number().int().positive().default(1),
+    explanation: z.string().optional(),
+    imageFileId: z.string().optional().nullable(),
+    order: z.coerce.number().int().default(0),
+  })
+  .refine(
+    (q) => [q.optionA, q.optionB, q.optionC, q.optionD].filter((o) => o && o.trim()).length >= 3,
+    { message: "Setiap soal minimal memiliki 3 opsi jawaban (A, B, C)" }
+  )
+  .refine(
+    (q) => {
+      if (!q.correctOption) return true;
+      const value = { A: q.optionA, B: q.optionB, C: q.optionC, D: q.optionD }[q.correctOption];
+      return Boolean(value && value.trim());
+    },
+    { message: "Kunci jawaban menunjuk opsi yang kosong" }
+  );
 
 export const submitQuizSchema = z.object({
   attemptId: z.string().min(1),
