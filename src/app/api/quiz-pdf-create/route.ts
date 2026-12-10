@@ -181,5 +181,7 @@ export async function POST(req: NextRequest) {
     metadata: { title: quiz.title, extracted: extractedQuestions.length },
   }).catch(() => undefined);
 
-  return NextResponse.json({ ok: true, id: quiz.id, extracted: extractedQuestions.length });
+  const { summarizeQuestions } = await import("@/lib/pdf-parser");
+  const report = summarizeQuestions(extractedQuestions);
+  return NextResponse.json({ ok: true, id: quiz.id, extracted: extractedQuestions.length, report });
 }

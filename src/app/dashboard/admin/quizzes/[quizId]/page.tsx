@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { DraftPdfTools, type ReviewQuestion } from "../draft-pdf-tools";
 import { fileUrl } from "@/lib/storage";
 import { ActionForm } from "@/components/ui/action-form";
+import { isValidKey } from "@/lib/quiz-keys";
 
 export const instant = false;
 
@@ -39,7 +40,8 @@ export default async function AdminQuizDetailPage({
   });
   if (!quiz) notFound();
 
-  const missingKeys = quiz.questions.filter((q) => !q.correctOption).length;
+  const hasValidKey = (q: (typeof quiz.questions)[number]) => isValidKey(q);
+  const missingKeys = quiz.questions.filter((q) => !isValidKey(q)).length;
   const editingQuestion = edit ? quiz.questions.find((q) => q.id === edit) : undefined;
   const reviewQuestions: ReviewQuestion[] = quiz.questions.map((q) => ({
     text: q.text,
@@ -108,7 +110,7 @@ export default async function AdminQuizDetailPage({
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         <div className="space-y-3">
           {quiz.questions.map((q, i) => (
-            <Card key={q.id} className={!q.correctOption ? "border-amber-300 bg-amber-50/30" : ""}>
+            <Card key={q.id} className={!hasValidKey(q) ? "border-amber-300 bg-amber-50/30" : ""}>
               <CardContent className="pt-4">
                 <div className="flex items-start justify-between gap-3">
                   <p className="font-medium">
@@ -148,8 +150,8 @@ export default async function AdminQuizDetailPage({
                 )}
                 <div className="mt-2 flex items-center gap-2 text-xs text-muted-foreground">
                   <span>Bobot: {q.weight}</span>
-                  {!q.correctOption && <Badge variant="warning">Belum ada kunci</Badge>}
-                  {q.correctOption && <Badge variant="success">Kunci: {q.correctOption}</Badge>}
+                  {!hasValidKey(q) && <Badge variant="warning">Belum ada kunci jawaban</Badge>}
+                  {hasValidKey(q) && <Badge variant="success">Kunci: {q.correctOption}</Badge>}
                 </div>
               </CardContent>
             </Card>

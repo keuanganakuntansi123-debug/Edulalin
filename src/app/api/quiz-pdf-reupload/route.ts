@@ -133,5 +133,6 @@ export async function POST(req: NextRequest) {
     originalName: saved.originalName,
     extracted: review.length,
     questions: review,
+    report: result.report,
   });
 }

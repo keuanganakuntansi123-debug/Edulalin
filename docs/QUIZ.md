@@ -69,6 +69,27 @@ SMA/SMK, dan murid < 17 tahun diblokir memulai kuis SIM (`canAccessSim`).
   Setiap hasil mencatat `answerSource` (`key` | `inline` | `color` | `bold`)
   agar admin tahu darimana kunci terbaca.
 
+  ### Pemisahan pertanyaan & opsi
+
+  - Baris nomor soal (`1.`, `12)`, `3 -`, `•`) memulai soal baru; baris sebelum
+    opsi pertama digabung sebagai lanjutan pertanyaan.
+  - Setiap opsi (`A.`/`A)`/`A:`) hanya menerima teks miliknya; baris lanjutan
+    (opsi beberapa baris, termasuk pergantian halaman) digabung ke opsi aktif
+    hingga opsi berikutnya muncul — tidak mencampur dengan opsi/soal lain.
+  - Pembahasan (`Pembahasan:`/`Penjelasan:`) dipisah dari opsi.
+
+  ### Deteksi kunci menyeluruh
+
+  - Pemindaian memeriksa **setiap** butir soal. Bila PDF tidak memuat kunci,
+    **seluruh** soal berstatus «Belum Memiliki Kunci Jawaban» (bukan sebagian).
+  - Kunci hanya diterapkan bila menunjuk opsi yang benar-benar terisi; kunci
+    yang menunjuk opsi kosong diabaikan dan dihitung sebagai `invalidKeys`.
+  - Hasil ekstraksi menyertakan `report` (`total`, `withAnswer`, `missingAnswer`,
+    `keysComplete`, `hasGlobalKeyList`, `dominantSource`, `invalidKeys`) yang
+    ditampilkan di pratinjau.
+
   Soal minimal 3 opsi (A–C) diperbolehkan; opsi D kosong. Pratinjau & edit
-  tersedia di `PdfReviewModal`/`DraftPdfTools`; kuis tetap **DRAFT** hingga
-  semua soal punya `correctOption` sebelum `publishQuiz` mengizinkan terbit.
+  tersedia di `PdfReviewModal`/`DraftPdfTools`. `publishQuiz` menolak terbit
+  bila ada soal tanpa kunci **atau** kunci menunjuk opsi kosong (lihat
+  `isValidKey`/`countInvalidKeys` di `src/lib/quiz-keys.ts`); kuis tetap
+  **DRAFT** hingga seluruh kunci valid.

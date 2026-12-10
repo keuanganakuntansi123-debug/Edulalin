@@ -10,6 +10,7 @@ import { validateCategorySchoolMatch } from "@/lib/module-service";
 import { notifyNewModule } from "@/lib/notification-service";
 import { normalizeIdentityName, validateSchoolName } from "@/lib/constants";
 import { normalizeRtNumber, resolveRegionByName } from "@/lib/region-resolve";
+import { countInvalidKeys } from "@/lib/quiz-keys";
 import type { ZodError } from "zod";
 
 /** Pesan kesalahan validasi yang jelas (menyertakan kolom & alasan). */
@@ -744,12 +745,20 @@ export async function publishQuiz(id: string) {
   const quiz = await prisma.quiz.findUnique({ where: { id } });
   if (!quiz) return { error: "Kuis tidak ditemukan" };
 
-  // Cek semua soal punya kunci jawaban sebelum publish
-  const missingKeys = await prisma.quizQuestion.count({
-    where: { quizId: id, correctOption: null },
+  // Cek SEMUA soal punya kunci jawaban valid sebelum publish. Kunci dianggap
+  // valid hanya bila menunjuk huruf A-D yang opsinya benar-benar terisi.
+  const questions = await prisma.quizQuestion.findMany({
+    where: { quizId: id },
+    select: { correctOption: true, optionA: true, optionB: true, optionC: true, optionD: true },
   });
-  if (missingKeys > 0) {
-    return { error: `${missingKeys} soal belum memiliki kunci jawaban` };
+  if (questions.length === 0) {
+    return { error: "Kuis belum memiliki soal. Tambahkan soal sebelum menerbitkan." };
+  }
+  const invalidCount = countInvalidKeys(questions);
+  if (invalidCount > 0) {
+    return {
+      error: `${invalidCount} soal belum memiliki kunci jawaban yang valid. Lengkapi kunci jawaban setiap soal sebelum menerbitkan.`,
+    };
   }
 
   await prisma.quiz.update({ where: { id }, data: { status: "ACTIVE" } });

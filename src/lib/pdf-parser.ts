@@ -1,5 +1,7 @@
 import fs from "node:fs/promises";
 
+export type AnswerSource = "bold" | "key" | "inline" | "color";
+
 export type ParsedQuestion = {
   text: string;
   optionA: string;
@@ -8,7 +10,27 @@ export type ParsedQuestion = {
   optionD: string;
   answer?: string; // 'A' | 'B' | 'C' | 'D' bila terbaca dari PDF
   explanation?: string; // pembahasan bila tersedia di PDF
-  answerSource?: "bold" | "key" | "inline" | "color"; // darimana kunci dideteksi
+  answerSource?: AnswerSource; // darimana kunci dideteksi
+};
+
+/** Ringkasan kualitas hasil ekstraksi untuk ditampilkan di pratinjau. */
+export type ExtractionReport = {
+  total: number;
+  withAnswer: number;
+  missingAnswer: number;
+  /** Semua soal punya kunci valid → aman untuk diterbitkan. */
+  keysComplete: boolean;
+  /** Kunci berasal dari daftar "Kunci Jawaban" global (bisa diyakini). */
+  hasGlobalKeyList: boolean;
+  /** Sumber kunci terbanyak (untuk pesan ke admin). */
+  dominantSource?: AnswerSource;
+  /** Jumlah kunci yang diabaikan karena menunjuk opsi kosong / tidak logis. */
+  invalidKeys: number;
+};
+
+export type ParseResult = {
+  questions: ParsedQuestion[];
+  report: ExtractionReport;
 };
 
 /** Baris kaya hasil ekstraksi PDF: teks + nama font (untuk deteksi cetak tebal). */
@@ -30,6 +52,7 @@ export type ColorRun = {
 export type OptionMeta = { text: string; fontName: string; color?: string };
 
 const OPTION_LETTERS = ["A", "B", "C", "D"] as const;
+type OptionLetter = (typeof OPTION_LETTERS)[number];
 
 type PdfTextItem = {
   str?: string;
@@ -173,19 +196,29 @@ export function joinItemsToLines(raw: unknown[], colorRuns?: ColorRun[]): RichLi
   return lines;
 }
 
+/** Deteksi apakah nama font menandakan cetak tebal. */
+export function isBoldFont(fontName: string): boolean {
+  return /bold|black|heavy|semibold|demibold|[-,_]bd\b|[-,_]sb\b/i.test(fontName);
+}
+
 /**
  * Kembalikan huruf opsi yang dicetak berbeda font dari mayoritas opsi,
  * hanya bila tepat satu yang berbeda (menghindari menebak saat ambigu).
+ * Memakai nama font penuh (bukan hanya "berbeda dari mayoritas") agar
+ * campuran "semua opsi bold" tidak salah dianggap kunci.
  */
-export function detectBoldOption(
-  options: Map<string, { text: string; fontName: string }>
-): string | null {
+export function detectBoldOption(options: Map<string, OptionMeta>): string | null {
   const filled = [...options.entries()].filter(([, v]) => v.text.trim() && v.fontName);
   if (filled.length < 3) return null;
 
+  // Prioritas: jika tepat satu opsi memakai font bold dan sisanya bukan bold.
+  const boldOnes = filled.filter(([, v]) => isBoldFont(v.fontName));
+  const nonBold = filled.filter(([, v]) => !isBoldFont(v.fontName));
+  if (boldOnes.length === 1 && nonBold.length >= 2) return boldOnes[0][0];
+
+  // Fallback: tepat satu opsi memakai font yang berbeda dari mayoritas.
   const counts = new Map<string, number>();
   for (const [, v] of filled) counts.set(v.fontName, (counts.get(v.fontName) ?? 0) + 1);
-
   let dominant = "";
   let max = -1;
   for (const [font, n] of counts) {
@@ -194,7 +227,6 @@ export function detectBoldOption(
       dominant = font;
     }
   }
-
   const differing = filled.filter(([, v]) => v.fontName !== dominant).map(([k]) => k);
   return differing.length === 1 ? differing[0] : null;
 }
@@ -215,171 +247,288 @@ const isBlackish = (c: string) => {
   const r = parseInt(hex.slice(1, 3), 16);
   const g = parseInt(hex.slice(3, 5), 16);
   const b = parseInt(hex.slice(5, 7), 16);
-  return r < 80 && g < 80 && b < 80; // dianggap teks biasa
+  return Math.max(r, g, b) - Math.min(r, g, b) < 40 && r < 160 && g < 160 && b < 160;
 };
+
+/** Jarak warna sederhana (0-441) antar dua hex. */
+function colorDistance(a: string, b: string): number {
+  const ha = normalizeColor(a);
+  const hb = normalizeColor(b);
+  const dr = parseInt(ha.slice(1, 3), 16) - parseInt(hb.slice(1, 3), 16);
+  const dg = parseInt(ha.slice(3, 5), 16) - parseInt(hb.slice(3, 5), 16);
+  const db = parseInt(ha.slice(5, 7), 16) - parseInt(hb.slice(5, 7), 16);
+  return Math.sqrt(dr * dr + dg * dg + db * db);
+}
 
 /**
  * Kembalikan huruf opsi yang berwarna berbeda dari mayoritas opsi
  * (mis. opsi merah/hijau sebagai penanda kunci). Hanya bila TEPAT satu
- * opsi yang berwarna (bukan hitam/abu) sementara sisanya hitam.
+ * opsi berwarna jelas berbeda dari warna opsi lain yang seragam.
  */
 export function detectColoredOption(options: Map<string, OptionMeta>): string | null {
   const filled = [...options.entries()].filter(([, v]) => v.text.trim() && v.color);
   if (filled.length < 3) return null;
-  const colored = filled.filter(([, v]) => !isBlackish(v.color!)).map(([k]) => k);
-  const black = filled.filter(([, v]) => isBlackish(v.color!));
-  if (colored.length === 1 && black.length >= 2) return colored[0];
+
+  // Mayoritas opsi non-hitam (mis. semua biru) dan satu berbeda → kunci.
+  const neutral = filled.filter(([, v]) => isBlackish(v.color!));
+  const colored = filled.filter(([, v]) => !isBlackish(v.color!));
+  if (colored.length === 1 && neutral.length >= 2) return colored[0][0];
+
+  // Semua opsi berwarna: cari satu yang paling menyimpang dari yang lain.
+  if (neutral.length === 0 && colored.length === filled.length) {
+    const outliers = colored.filter(([, v]) =>
+      colored.every(([, o]) => o === v || colorDistance(o.color!, v.color!) > 60)
+    );
+    if (outliers.length === 1) return outliers[0][0];
+  }
   return null;
+}
+
+/** Hasil akhir parsing satu soal + metadata internal. */
+type QuestionDraft = {
+  number: number;
+  text: string;
+  options: Map<string, OptionMeta>;
+  explanation: string[];
+  inlineAnswer: string | null;
+};
+
+const ANSWER_LETTERS = "[A-Da-d]";
+/** Baris kunci inline per soal: "Jawaban: C", "Kunci: B", "Jawaban benar: D". */
+const INLINE_KEY_RE = /^(?:kunci\s*jawaban|kunci|jawaban|jawaban\s*benar|ans(?:wer)?)\s*[:.]?\s*([A-Da-d])\b/i;
+/** Baris pembahasan. */
+const EXPLANATION_RE = /^(?:pembahasan|penjelasan|penjelasannya)\s*[:.\-]?\s*(.*)$/i;
+/** Pemisah jawaban bergaya "A. 40 km/jam" maupun "A) 40 km/jam" maupun "A: 40 km/jam". */
+const OPTION_PREFIX_RE = new RegExp(`^\\s*([A-Da-d])\\s*[.)\\]:\\-]\\s*(.*)$`);
+/** Nomor soal pada awal baris: "1.", "12)", "3 -", "•". */
+const QUESTION_RE = /^\s*(?:(\d{1,3})\s*[.)\-:]\s*|[*•]\s+)(.+)$/;
+
+const isOptionLetter = (l: string): l is OptionLetter =>
+  OPTION_LETTERS.includes(l.toUpperCase() as OptionLetter);
+
+/** Bersihkan spasi berlebih pada teks. */
+const tidy = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/**
+ * Deteksi blok "Kunci Jawaban" global di dokumen. Mendukung format:
+ *   "Kunci Jawaban: 1. A 2. B", "1-A, 2-B", "1. A  2. B", "1) A ; 2) B",
+ *   dan daftar vertikal "1. A" (satu pasangan per baris).
+ * Mengembalikan peta nomor soal → huruf + indeks baris yang terpakai (noise).
+ */
+export function extractGlobalKeyList(clean: RichLine[]): {
+  map: Map<number, OptionLetter>;
+  noise: Set<number>;
+} {
+  const map = new Map<number, OptionLetter>();
+  const noise = new Set<number>();
+
+  // Wajib diakhiri titik dua/titik agar kata "jawaban" di dalam pertanyaan
+  // biasa tidak salah dikira header daftar kunci.
+  const headerRe = /^\s*(?:\d{1,3}\s*[.)\-:]?\s*)?(?:kunci\s*jawaban|kunci|jawaban|answer\s*key|answer)\s*[:.]/i;
+  const pairRegex = new RegExp(`(\\d{1,3})\\s*[.)\\-:]?\\s*(${ANSWER_LETTERS})(?![A-Za-z])`, "g");
+
+  const collect = (text: string): number => {
+    let count = 0;
+    for (const m of text.matchAll(pairRegex)) {
+      const n = Number(m[1]);
+      const letter = m[2].toUpperCase() as OptionLetter;
+      if (n >= 1 && isOptionLetter(letter)) {
+        map.set(n, letter);
+        count++;
+      }
+    }
+    return count;
+  };
+
+  const standalonePair = new RegExp(`^\\s*(\\d{1,3})\\s*[.)\\-:]?\\s*(${ANSWER_LETTERS})\\s*$`, "i");
+  const listPair = new RegExp(
+    `^(?:\\s*\\d{1,3}\\s*[.)\\-:]?\\s*${ANSWER_LETTERS}\\s*[\\s,;|]*){2,}$`,
+    "i"
+  );
+
+  const parseFromHeader = (startIdx: number): boolean => {
+    const local = new Map<number, OptionLetter>();
+    const noiseIdx = new Set<number>();
+    const afterHeader = clean[startIdx].text.replace(headerRe, " ");
+    let count = 0;
+    for (const m of afterHeader.matchAll(pairRegex)) {
+      const n = Number(m[1]);
+      const letter = m[2].toUpperCase() as OptionLetter;
+      if (n >= 1 && isOptionLetter(letter)) {
+        local.set(n, letter);
+        count++;
+      }
+    }
+    if (count > 0) noiseIdx.add(startIdx);
+    for (let i = startIdx + 1; i < clean.length; i++) {
+      const t = clean[i].text;
+      if (!standalonePair.test(t) && !listPair.test(t)) break;
+      let c = 0;
+      for (const m of t.matchAll(pairRegex)) {
+        const n = Number(m[1]);
+        const letter = m[2].toUpperCase() as OptionLetter;
+        if (n >= 1 && isOptionLetter(letter)) {
+          local.set(n, letter);
+          c++;
+        }
+      }
+      if (c > 0) noiseIdx.add(i);
+      else break;
+    }
+    if (local.size === 0) return false;
+    for (const [k, v] of local) map.set(k, v);
+    for (const idx of noiseIdx) noise.add(idx);
+    return true;
+  };
+
+  // Pilih header pertama yang benar-benar berisi (atau diikuti) pasangan kunci.
+  // Baris seperti "Jawaban: C" (kunci inline) tidak akan cocok karena tidak
+  // mengandung nomor soal.
+  for (let i = 0; i < clean.length; i++) {
+    if (!headerRe.test(clean[i].text)) continue;
+    // Lewati baris yang murni kunci inline (tanpa nomor soal sama sekali).
+    const rest = clean[i].text.replace(headerRe, " ");
+    if (!/\d/.test(rest) && !standalonePair.test(clean[i + 1]?.text ?? "") && !listPair.test(clean[i + 1]?.text ?? "")) {
+      continue;
+    }
+    if (parseFromHeader(i)) return { map, noise };
+  }
+
+  // Tanpa header eksplisit: baris di area mana pun yang isinya HANYA pasangan.
+  for (let i = 0; i < clean.length; i++) {
+    if (listPair.test(clean[i].text)) {
+      const c = collect(clean[i].text);
+      if (c >= 2) noise.add(i);
+    }
+  }
+  return { map, noise };
 }
 
 /**
  * Susun soal pilihan ganda dari baris teks PDF yang sudah kaya font.
  * Murni (tanpa I/O) sehingga dapat diuji.
  *
- * Deteksi kunci jawaban (berurutan, prioritas dari yang paling pasti):
- *  1. Kunci eksplisit di akhir dokumen: "Kunci Jawaban: 1. A 2. B 3. C",
- *     "Kunci: 1-A, 2-B", atau daftar "1. A" pada blok kunci.
- *  2. Kunci inline setelah opsi soal: "Jawaban: B" / "Kunci: C".
- *  3. Opsi yang dicetak berwarna (mis. merah/hijau) sementara sisanya hitam.
- *  4. Opsi yang dicetak tebal / penekanan font berbeda (hanya bila TEPAT
- *     satu opsi yang berbeda — tidak menebak bila ambigu).
+ * Aturan penting:
+ *  - Tiap opsi hanya menerima teks milik butir soal yang sama; baris lanjutan
+ *    opsi digabung ke opsi yang sedang aktif sampai opsi berikutnya muncul.
+ *  - Baris sebelum opsi pertama = lanjutan pertanyaan; baris setelah opsi
+ *    terakhir yang bukan opsi = lanjutan opsi terakhir (kecuali pembahasan).
+ *  - Kunci dideteksi berurutan: daftar kunci global → inline → warna → tebal.
  */
 export function parseQuestionsFromLines(lines: RichLine[]): ParsedQuestion[] {
-  const clean = lines.map((l) => ({ ...l, text: l.text.trim() })).filter((l) => l.text);
+  return buildParseResult(lines).questions;
+}
 
-  const answerByIndex = new Map<number, { value: string; source: "key" | "inline" }>();
-  const noiseIndexes = new Set<number>();
+/** Seperti {@link parseQuestionsFromLines} tetapi juga mengembalikan laporan. */
+export function buildParseResult(lines: RichLine[]): ParseResult {
+  const clean = lines.map((l) => ({ ...l, text: tidy(l.text) })).filter((l) => l.text);
+  const { map: globalKeys, noise } = extractGlobalKeyList(clean);
 
-  const keyHeaderRe = /(kunci|jawaban)\s*(jawaban)?\s*[:.]/i;
-  const pairRegex = /(\d{1,3})\s*[.)\-:]?\s*([A-Da-d])(?![A-Za-z])/g;
-  const inlineKeyRe = /^(?:kunci\s*jawaban|kunci|jawaban)\s*[:.]?\s*([A-Da-d])\b/i;
-  const standalonePairRe = /^\s*(\d{1,3})\s*[.)\-:]?\s*([A-Da-d])\s*$/;
-
-  // Pre-scan: blok kunci di akhir dokumen & baris pasangan "1. B 2. C ...".
-  clean.forEach((line, idx) => {
-    const isInlineOnly = inlineKeyRe.test(line.text) && !/\d/.test(line.text);
-    if (isInlineOnly) return; // kunci inline per soal (sudah ditangani di loop)
-    const isPairLine =
-      keyHeaderRe.test(line.text) ||
-      /^(?:\s*\d{1,3}\s*[.)\-:]?\s*[A-Da-d]\s*[\s,;|]*){2,}$/i.test(line.text) ||
-      standalonePairRe.test(line.text);
-    if (!isPairLine) return;
-    const matches = [...line.text.matchAll(pairRegex)];
-    if (matches.length === 0) return;
-    for (const m of matches) {
-      const n = Number(m[1]);
-      const letter = m[2].toUpperCase();
-      if (n >= 1 && OPTION_LETTERS.includes(letter as (typeof OPTION_LETTERS)[number])) {
-        answerByIndex.set(n, { value: letter, source: "key" });
-        noiseIndexes.add(idx);
-      }
-    }
-  });
-
-  const questions: ParsedQuestion[] = [];
-  let current: {
-    text: string;
-    options: Map<string, OptionMeta>;
-    explanation: string[];
-    inlineAnswer: string | null;
-    startIndex: number;
-  } | null = null;
-
-  const questionRe = /^(?:(\d{1,3})\s*[.)]\s*|\*\s*)(.+)$/;
-  const optionRe = /^([A-Da-d])\s*[.)\]:]?\s*(.*)$/;
-  const pembahasanRe = /^(?:pembahasan|penjelasan)\s*[:.\-]?\s*(.+)$/i;
+  const drafts: QuestionDraft[] = [];
+  let current: QuestionDraft | null = null;
+  let lastOption: OptionLetter | null = null;
 
   const pushCurrent = () => {
-    if (current && current.options.size >= 3) {
-      questions.push(finalizeQuestion(current, answerByIndex));
-    }
+    if (current && current.options.size >= 3 && current.text.trim()) drafts.push(current);
     current = null;
+    lastOption = null;
   };
 
   for (let i = 0; i < clean.length; i++) {
-    if (noiseIndexes.has(i)) continue; // baris pasangan kunci, bukan soal
+    if (noise.has(i)) continue;
     const line = clean[i];
+    const text = line.text;
 
-    const inline = line.text.match(inlineKeyRe);
-    if (inline && current && !/\d/.test(line.text)) {
+    // 1) Kunci inline milik soal aktif (tidak boleh mengandung nomor soal lain).
+    const inline = text.match(INLINE_KEY_RE);
+    if (inline && current && !/\d/.test(text.replace(INLINE_KEY_RE, ""))) {
       current.inlineAnswer = inline[1].toUpperCase();
       continue;
     }
 
-    const qMatch = line.text.match(questionRe);
+    // 2) Nomor soal baru → tutup soal sebelumnya.
+    const qMatch = text.match(QUESTION_RE);
     if (qMatch) {
       pushCurrent();
-      const num = qMatch[1] ? Number(qMatch[1]) : questions.length + 1;
       current = {
-        text: qMatch[2].trim(),
+        number: qMatch[1] ? Number(qMatch[1]) : drafts.length + 1,
+        text: tidy(qMatch[2]),
         options: new Map(),
         explanation: [],
         inlineAnswer: null,
-        startIndex: num,
       };
       continue;
     }
-    if (!current) continue;
 
-    const pembMatch = line.text.match(pembahasanRe);
-    if (pembMatch) {
-      current.explanation.push(pembMatch[1]);
-      continue;
-    }
-    if (current.explanation.length > 0 && current.options.size > 0) {
-      current.explanation.push(line.text); // lanjutan pembahasan
+    if (!current) {
+      // Teks sebelum nomor soal pertama diabaikan (header/judul dokumen).
       continue;
     }
 
-    const oMatch = line.text.match(optionRe);
+    // 3) Pembahasan → simpan terpisah.
+    const exp = text.match(EXPLANATION_RE);
+    if (exp) {
+      if (exp[1].trim()) current.explanation.push(tidy(exp[1]));
+      continue;
+    }
+    if (current.explanation.length > 0) {
+      current.explanation.push(text);
+      continue;
+    }
+
+    // 4) Baris opsi baru (A/B/C/D).
+    const oMatch = text.match(OPTION_PREFIX_RE);
     if (oMatch) {
-      const key = oMatch[1].toUpperCase();
-      if (OPTION_LETTERS.includes(key as (typeof OPTION_LETTERS)[number]) && !current.options.has(key)) {
-        current.options.set(key, { text: oMatch[2].trim(), fontName: line.fontName, color: line.color });
+      const letter = oMatch[1].toUpperCase();
+      if (isOptionLetter(letter) && !current.options.has(letter)) {
+        current.options.set(letter, { text: tidy(oMatch[2]), fontName: line.fontName, color: line.color });
+        lastOption = letter as OptionLetter;
+        continue;
       }
-      continue;
     }
 
-    if (current.options.size === 0) {
-      current.text += " " + line.text; // lanjutan teks pertanyaan (belum ada opsi)
+    // 5) Baris lanjutan (multi-line): gabung ke pertanyaan atau opsi terakhir.
+    if (lastOption && current.options.has(lastOption)) {
+      const opt = current.options.get(lastOption)!;
+      opt.text = tidy(`${opt.text} ${text}`);
+    } else {
+      current.text = tidy(`${current.text} ${text}`);
     }
   }
   pushCurrent();
 
-  return questions;
+  const questions = drafts.map((d) => finalizeQuestion(d, globalKeys));
+  const invalidKeys = [...globalKeys.entries()].filter(
+    ([n, letter], idx, arr) =>
+      arr.findIndex(([m]) => m === n) === idx &&
+      !drafts.some((d) => d.number === n && Boolean(d.options.get(letter)?.text.trim()))
+  ).length;
+  return { questions, report: buildReport(questions, globalKeys.size > 0, invalidKeys) };
 }
 
-function finalizeQuestion(
-  current: {
-    text: string;
-    options: Map<string, OptionMeta>;
-    explanation: string[];
-    inlineAnswer: string | null;
-    startIndex: number;
-  },
-  answerByIndex: Map<number, { value: string; source: "key" | "inline" }>
-): ParsedQuestion {
-  const get = (k: string) => current.options.get(k)?.text ?? "";
+function finalizeQuestion(draft: QuestionDraft, globalKeys: Map<number, OptionLetter>): ParsedQuestion {
+  const get = (k: OptionLetter) => draft.options.get(k)?.text.trim() ?? "";
+  const hasText = (k: string) => OPTION_LETTERS.includes(k as OptionLetter) && Boolean(get(k as OptionLetter));
 
   let answer: string | undefined;
-  let source: ParsedQuestion["answerSource"];
+  let source: AnswerSource | undefined;
 
-  const keyed = answerByIndex.get(current.startIndex);
-  if (keyed && current.options.has(keyed.value) && get(keyed.value).trim()) {
-    answer = keyed.value;
-    source = keyed.source;
-  } else if (current.inlineAnswer && current.options.has(current.inlineAnswer) && get(current.inlineAnswer).trim()) {
-    answer = current.inlineAnswer;
+  const keyed = globalKeys.get(draft.number);
+  if (keyed && hasText(keyed)) {
+    answer = keyed;
+    source = "key";
+  } else if (draft.inlineAnswer && hasText(draft.inlineAnswer)) {
+    answer = draft.inlineAnswer;
     source = "inline";
   } else {
-    // Deteksi warna terlebih dahulu (opsi berwarna tunggal), lalu cetak tebal.
-    const colored = detectColoredOption(current.options);
-    if (colored && get(colored).trim()) {
+    // Deteksi warna lebih dulu (lebih kuat dari tebal), lalu cetak tebal.
+    const colored = detectColoredOption(draft.options);
+    if (colored && hasText(colored)) {
       answer = colored;
       source = "color";
     } else {
-      const bold = detectBoldOption(current.options);
-      if (bold && get(bold).trim()) {
+      const bold = detectBoldOption(draft.options);
+      if (bold && hasText(bold)) {
         answer = bold;
         source = "bold";
       }
@@ -387,14 +536,70 @@ function finalizeQuestion(
   }
 
   return {
-    text: current.text.trim(),
+    text: draft.text.trim(),
     optionA: get("A"),
     optionB: get("B"),
     optionC: get("C"),
     optionD: get("D"),
     answer,
-    explanation: current.explanation.join(" ").trim() || undefined,
-    answerSource: answer ? source : undefined,
+    explanation: draft.explanation.join(" ").trim() || undefined,
+    answerSource: source,
+  };
+}
+
+function buildReport(
+  questions: ParsedQuestion[],
+  hasGlobalKeyList: boolean,
+  invalidKeys: number
+): ExtractionReport {
+  const withAnswer = questions.filter((q) => q.answer).length;
+  const counts = new Map<AnswerSource, number>();
+  for (const q of questions) {
+    if (q.answerSource) counts.set(q.answerSource, (counts.get(q.answerSource) ?? 0) + 1);
+  }
+  let dominantSource: AnswerSource | undefined;
+  let max = 0;
+  for (const [src, n] of counts) {
+    if (n > max) {
+      max = n;
+      dominantSource = src;
+    }
+  }
+  return {
+    total: questions.length,
+    withAnswer,
+    missingAnswer: questions.length - withAnswer,
+    keysComplete: questions.length > 0 && withAnswer === questions.length,
+    hasGlobalKeyList,
+    dominantSource,
+    invalidKeys,
+  };
+}
+
+/**
+ * Ringkas laporan dari daftar soal (termasuk hasil yang sudah diedit admin di
+ * pratinjau). Kunci dianggap valid bila menunjuk opsi yang benar-benar terisi.
+ */
+export function summarizeQuestions(
+  questions: { answer?: string | null; optionA: string; optionB: string; optionC: string; optionD: string }[]
+): ExtractionReport {
+  const letters = ["A", "B", "C", "D"] as const;
+  let withAnswer = 0;
+  let invalidKeys = 0;
+  for (const q of questions) {
+    const ans = q.answer;
+    if (!ans || !letters.includes(ans as (typeof letters)[number])) continue;
+    const value = { A: q.optionA, B: q.optionB, C: q.optionC, D: q.optionD }[ans as (typeof letters)[number]];
+    if (value && value.trim()) withAnswer++;
+    else invalidKeys++;
+  }
+  return {
+    total: questions.length,
+    withAnswer,
+    missingAnswer: questions.length - withAnswer,
+    keysComplete: questions.length > 0 && withAnswer === questions.length,
+    hasGlobalKeyList: false,
+    invalidKeys,
   };
 }
 
@@ -408,6 +613,7 @@ async function readPdfLinesFallback(data: Buffer): Promise<RichLine[] | null> {
     try {
       const text = await parser.getText();
       const raw = String(text.text ?? "");
+      // Jalankan parser baris polos juga agar struktur soal/opsi tetap terbaca.
       return raw
         .split(/\r?\n/)
         .map((l) => l.trim())
@@ -462,14 +668,17 @@ export async function readPdfLines(data: Buffer): Promise<RichLine[]> {
   return lines;
 }
 
+export type ExtractionResult =
+  | { ok: true; extracted: number; questions: ParsedQuestion[]; report: ExtractionReport }
+  | { ok: false; error: string };
+
 /**
  * Ekstrak soal pilihan ganda dari PDF tersimpan (blob atau storage lokal).
- * Kunci jawaban dideteksi otomatis dari blok kunci atau opsi yang dicetak tebal.
- * Bila kunci tidak dapat dipastikan, `answer` dibiarkan kosong (tidak menebak).
+ * Kunci jawaban dideteksi otomatis dari daftar kunci, inline, warna, atau
+ * cetak tebal. Bila kunci tidak dapat dipastikan, `answer` dibiarkan kosong
+ * (tidak menebak) dan `report.keysComplete` bernilai false.
  */
-export async function extractQuestionsFromPdf(
-  storedName: string
-): Promise<{ ok: true; extracted: number; questions: ParsedQuestion[] } | { ok: false; error: string }> {
+export async function extractQuestionsFromPdf(storedName: string): Promise<ExtractionResult> {
   const { getStoredFilePath } = await import("@/lib/storage");
   const { isBlobPathname, readBlobBuffer } = await import("@/lib/blob-storage");
   const isBlob = isBlobPathname(storedName);
@@ -500,10 +709,10 @@ export async function extractQuestionsFromPdf(
 
   if (lines.length === 0) return { ok: false, error: "Tidak ada teks yang terbaca dari PDF" };
 
-  const questions = parseQuestionsFromLines(lines);
+  const { questions, report } = buildParseResult(lines);
   if (questions.length === 0) {
     return { ok: false, error: "Tidak ditemukan soal pilihan ganda pada PDF" };
   }
 
-  return { ok: true, extracted: questions.length, questions };
+  return { ok: true, extracted: questions.length, questions, report };
 }

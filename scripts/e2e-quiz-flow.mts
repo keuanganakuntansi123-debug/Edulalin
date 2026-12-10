@@ -14,6 +14,7 @@ import { hashPassword } from "../src/lib/password.ts";
 import { saveUploadedFile, removeStoredFile } from "../src/lib/storage.ts";
 import { extractQuestionsFromPdf } from "../src/lib/pdf-parser.ts";
 import { submitQuiz } from "../src/lib/quiz-service.ts";
+import { countInvalidKeys, isValidKey } from "../src/lib/quiz-keys.ts";
 
 const adapter = new PrismaPg({ connectionString: process.env.DATABASE_URL });
 const prisma = new PrismaClient({ adapter });
@@ -59,6 +60,37 @@ function buildPdf(): Buffer {
   push("Jawaban: C", "F1");
   push("Kunci Jawaban: 1. B", "F1");
 
+  const content = lines.join("\n");
+  const objs = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    "<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+    "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>",
+    `<< /Length ${Buffer.byteLength(content, "latin1")} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>",
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets: number[] = [];
+  objs.forEach((obj, i) => {
+    offsets.push(Buffer.byteLength(pdf, "latin1"));
+    pdf += `${i + 1} 0 obj\n${obj}\nendobj\n`;
+  });
+  const xref = Buffer.byteLength(pdf, "latin1");
+  pdf += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  for (const off of offsets) pdf += `${String(off).padStart(10, "0")} 00000 n \n`;
+  pdf += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return Buffer.from(pdf, "latin1");
+}
+
+/** Bangun PDF generik dari daftar baris teks (font F1/F2). */
+function buildSimplePdf(rows: { text: string; font?: "F1" | "F2" }[]): Buffer {
+  const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/\(/g, "\\(").replace(/\)/g, "\\)");
+  const lines: string[] = [];
+  let y = 780;
+  for (const r of rows) {
+    lines.push("BT", `/${r.font ?? "F1"} 12 Tf`, `1 0 0 1 72 ${y} Tm`, `(${esc(r.text)}) Tj`, "ET");
+    y -= 18;
+  }
   const content = lines.join("\n");
   const objs = [
     "<< /Type /Catalog /Pages 2 0 R >>",
@@ -147,6 +179,68 @@ async function main() {
     const created = await prisma.quizQuestion.findMany({ where: { quizId: quiz.id }, orderBy: { order: "asc" } });
     assert(created.length === 3 && created.every((q) => q.correctOption), "Semua soal tersimpan dengan kunci benar");
 
+    // [2b] PDF tanpa kunci → seluruh soal berstatus belum memiliki kunci.
+    console.log("\n[2b] PDF tanpa kunci jawaban → SEMUA soal tanpa kunci");
+    const noKeyPdf = buildSimplePdf([
+      { text: "1. Soal satu tanpa kunci?" },
+      { text: "A. x" },
+      { text: "B. y" },
+      { text: "C. z" },
+      { text: "2. Soal dua tanpa kunci?" },
+      { text: "A. p" },
+      { text: "B. q" },
+      { text: "C. r" },
+    ]);
+    const noKeyFile = new File([noKeyPdf], `${TAG}-nokey.pdf`, { type: "application/pdf" });
+    const noKeySaved = await saveUploadedFile({ file: noKeyFile, kind: "QUIZ_PDF", ownerId: admin.id });
+    storedNames.push(noKeySaved.storedName);
+    const noKeyExtract = await extractQuestionsFromPdf(noKeySaved.storedName);
+    assert(noKeyExtract.ok === true, "Ekstraksi PDF tanpa kunci berhasil");
+    const noKeyQs = noKeyExtract.ok ? noKeyExtract.questions : [];
+    assert(noKeyQs.length === 2, `2 soal terbaca (dapat ${noKeyQs.length})`);
+    assert(noKeyQs.every((q) => !q.answer), "SEMUA soal tanpa kunci (tidak menebak)");
+    assert(
+      noKeyExtract.ok && noKeyExtract.report.keysComplete === false && noKeyExtract.report.missingAnswer === 2,
+      "Report menandai kunci belum lengkap"
+    );
+    await prisma.uploadedFile.deleteMany({ where: { id: noKeySaved.id } });
+
+    // [2c] PDF format berbeda: opsi multi-baris & pemisah ) serta kunci vertikal.
+    console.log("\n[2c] PDF multi-baris & format kunci berbeda");
+    const multiPdf = buildSimplePdf([
+      { text: "1. Prosedur sebelum berbelok adalah?" },
+      { text: "A. Memeriksa spion," },
+      { text: "menyalakan sein," },
+      { text: "menoleh ke belakang" },
+      { text: "B) Langsung menekan gas" },
+      { text: "C: Membunyikan klakson" },
+      { text: "2. Fungsi lampu hazard?" },
+      { text: "A. Hiasan" },
+      { text: "B. Penanda darurat" },
+      { text: "C. Penerangan" },
+      { text: "Kunci Jawaban:" },
+      { text: "1. A" },
+      { text: "2. B" },
+    ]);
+    const multiFile = new File([multiPdf], `${TAG}-multi.pdf`, { type: "application/pdf" });
+    const multiSaved = await saveUploadedFile({ file: multiFile, kind: "QUIZ_PDF", ownerId: admin.id });
+    storedNames.push(multiSaved.storedName);
+    const multiExtract = await extractQuestionsFromPdf(multiSaved.storedName);
+    assert(multiExtract.ok === true, "Ekstraksi PDF multi-baris berhasil");
+    const mq = multiExtract.ok ? multiExtract.questions : [];
+    assert(mq.length === 2, `2 soal terbaca (dapat ${mq.length})`);
+    assert(
+      mq[0]?.optionA === "Memeriksa spion, menyalakan sein, menoleh ke belakang",
+      `Opsi multi-baris tergabung rapi (dapat: ${mq[0]?.optionA})`
+    );
+    assert(mq[0]?.optionB === "Langsung menekan gas", "Pemisah ')' terdeteksi untuk opsi B");
+    assert(mq[0]?.optionC === "Membunyikan klakson", "Pemisah ':' terdeteksi untuk opsi C");
+    assert(
+      mq[0]?.answer === "A" && mq[1]?.answer === "B",
+      `Kunci vertikal terbaca (1=A, 2=B) → ${mq[0]?.answer}, ${mq[1]?.answer}`
+    );
+    await prisma.uploadedFile.deleteMany({ where: { id: multiSaved.id } });
+
     // [3] Guard: draf tanpa kunci tidak boleh diterbitkan.
     console.log("\n[3] Guard terbitkan kuis bila ada soal tanpa kunci");
     const draft = await prisma.quiz.create({ data: { title: `${TAG}-draft`, educationLevel: "SMA", status: "DRAFT" } });
@@ -156,6 +250,21 @@ async function main() {
     });
     const missing = await prisma.quizQuestion.count({ where: { quizId: draft.id, correctOption: null } });
     assert(missing === 1, "Draf dengan 1 soal tanpa kunci terdeteksi (diblokir terbit)");
+    const draftQuestions = await prisma.quizQuestion.findMany({
+      where: { quizId: draft.id },
+      select: { correctOption: true, optionA: true, optionB: true, optionC: true, optionD: true },
+    });
+    assert(countInvalidKeys(draftQuestions) === 1, "countInvalidKeys menolak draf tanpa kunci");
+    await prisma.quiz.update({ where: { id: draft.id }, data: { status: "DRAFT" } });
+
+    // Guard juga berlaku untuk kunci yang menunjuk opsi kosong.
+    const ghostQuiz = await prisma.quiz.create({ data: { title: `${TAG}-ghost`, educationLevel: "SMA", status: "DRAFT" } });
+    quizIds.push(ghostQuiz.id);
+    await prisma.quizQuestion.create({
+      data: { quizId: ghostQuiz.id, text: "Kunci menunjuk D kosong?", optionA: "a", optionB: "b", optionC: "c", optionD: "", correctOption: "D", order: 1 },
+    });
+    const ghostQ = await prisma.quizQuestion.findFirst({ where: { quizId: ghostQuiz.id } });
+    assert(ghostQ !== null && isValidKey(ghostQ) === false, "Kunci yang menunjuk opsi kosong dianggap tidak valid");
 
     await prisma.quiz.update({ where: { id: quiz.id }, data: { status: "ACTIVE" } });
     const pub = await prisma.quiz.findUnique({ where: { id: quiz.id } });

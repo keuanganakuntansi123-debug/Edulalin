@@ -54,5 +54,6 @@ export async function GET(req: NextRequest) {
     originalName: file.originalName,
     extracted: result.extracted,
     questions: result.questions,
+    report: result.report,
   });
 }

@@ -9,6 +9,7 @@ import { FileUpload } from "@/components/upload/file-upload";
 import { UploadCloud, X, CheckCircle2, Eye } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { PdfReviewModal, type ReviewQuestion } from "./pdf-review-modal";
+import type { ExtractionReport } from "@/lib/pdf-parser";
 
 type UploadedMeta = {
   id: string;
@@ -23,6 +24,7 @@ type PdfExtractResult = {
   originalName: string;
   extracted: number;
   questions: ReviewQuestion[];
+  report?: ExtractionReport;
 };
 
 /**
@@ -70,10 +72,8 @@ export function QuizForm({
     if (v !== "SMA" && v !== "SMK") setIsSim(false);
   };
 
-  const missingAnswers = pdfResult
-    ? pdfResult.questions.filter((q) => !q.answer).length
-    : 0;
   const finalQuestions = reviewed ?? pdfResult?.questions ?? [];
+  const missingAnswers = finalQuestions.filter((q) => !q.answer).length;
 
   const submit = (formData: FormData) => {
     startTransition(async () => {
@@ -153,6 +153,7 @@ export function QuizForm({
         originalName: string;
         extracted: number;
         questions?: ReviewQuestion[];
+        report?: ExtractionReport;
         warning?: string;
       }>(res);
       if (!data) {
@@ -174,7 +175,13 @@ export function QuizForm({
         explanation: q.explanation ?? null,
         answerSource: q.answerSource ?? null,
       }));
-      setPdfResult({ fileId: data.fileId, originalName: data.originalName, extracted: data.extracted, questions });
+      setPdfResult({
+        fileId: data.fileId,
+        originalName: data.originalName,
+        extracted: data.extracted,
+        questions,
+        report: data.report,
+      });
       if (data.extracted === 0) {
         toast({
           title: "Belum ada soal terbaca",
@@ -310,10 +317,49 @@ export function QuizForm({
                   <p className="text-xs text-muted-foreground">
                     {pdfResult.extracted} soal berhasil diekstrak. Kuis dibuat sebagai draf agar Anda dapat memeriksa dan mengisi kunci jawaban sebelum menerbitkan.
                   </p>
-                  {missingAnswers > 0 && (
+                  {(() => {
+                    const withKey = finalQuestions.length - missingAnswers;
+                    const srcLabel: Record<string, string> = {
+                      key: "daftar kunci jawaban",
+                      inline: "teks jawaban di soal",
+                      color: "warna teks",
+                      bold: "cetak tebal",
+                    };
+                    const src = pdfResult.report?.dominantSource;
+                    return (
+                      <div className="mt-2 flex flex-wrap gap-1.5 text-xs">
+                        <span className="rounded-full border border-slate-300 bg-white px-2 py-0.5">
+                          {pdfResult.extracted} soal
+                        </span>
+                        <span className="rounded-full border border-emerald-300 bg-emerald-50 px-2 py-0.5 text-emerald-700">
+                          {withKey} berkunci
+                        </span>
+                        {missingAnswers > 0 && (
+                          <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-amber-700">
+                            {missingAnswers} tanpa kunci
+                          </span>
+                        )}
+                        {src && (
+                          <span className="rounded-full border border-slate-300 bg-white px-2 py-0.5 text-muted-foreground">
+                            sumber kunci: {srcLabel[src] ?? src}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })()}
+                  {missingAnswers === 0 ? (
+                    <p className="mt-2 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800">
+                      ✅ Seluruh soal sudah memiliki kunci jawaban. Periksa kembali lalu terbitkan kuis.
+                    </p>
+                  ) : missingAnswers === finalQuestions.length ? (
                     <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
-                      ⚠️ {missingAnswers} soal tidak memiliki kunci jawaban terbaca. Periksa dan isi kunci jawaban
-                      sebelum menerbitkan kuis.
+                      ⚠️ PDF ini tidak memiliki kunci jawaban. Semua {finalQuestions.length} soal berstatus
+                      <strong> Belum Memiliki Kunci Jawaban</strong>. Isi kunci jawaban pada tombol «Periksa PDF» sebelum menerbitkan.
+                    </p>
+                  ) : (
+                    <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+                      ⚠️ {missingAnswers} dari {finalQuestions.length} soal belum memiliki kunci jawaban. Periksa dan
+                      isi kunci jawaban sebelum menerbitkan kuis.
                     </p>
                   )}
                   <div className="mt-3 flex flex-wrap gap-2">
