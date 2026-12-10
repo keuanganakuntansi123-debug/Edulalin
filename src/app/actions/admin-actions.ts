@@ -365,7 +365,18 @@ export async function deleteQuiz(id: string) {
   const user = await requireRole("ADMIN");
   const quiz = await prisma.quiz.findUnique({ where: { id } });
   if (!quiz) return { error: "Kuis tidak ditemukan" };
-  await prisma.quiz.delete({ where: { id } });
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.quizAnswer.deleteMany({ where: { attempt: { is: { quizId: id } } } });
+      await tx.quizAttempt.deleteMany({ where: { quizId: id } });
+      await tx.quizQuestion.deleteMany({ where: { quizId: id } });
+      await tx.quizToSchool.deleteMany({ where: { quizId: id } });
+      await tx.quiz.delete({ where: { id } });
+    });
+  } catch (error) {
+    console.error("[deleteQuiz] Gagal menghapus kuis:", error);
+    return { error: "Kuis gagal dihapus. Silakan coba lagi." };
+  }
   fireActivity({
     actorId: user.id,
     action: "QUIZ_DELETE",

@@ -19,7 +19,7 @@ async function archiveQuizAction(id: string) {
 
 async function deleteQuizAction(id: string) {
   "use server";
-  await deleteQuiz(id);
+  return deleteQuiz(id);
 }
 
 export default async function AdminQuizzesPage() {

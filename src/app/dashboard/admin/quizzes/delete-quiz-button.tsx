@@ -18,13 +18,17 @@ export function DeleteQuizButton({
 
   const confirmDelete = () => {
     startTransition(async () => {
-      const res = await action();
-      if (res && "error" in res && res.error) {
-        toast({ title: "Gagal", description: String(res.error), variant: "error" });
-      } else {
+      try {
+        const res = await action();
+        if (res && "error" in res && res.error) {
+          toast({ title: "Gagal", description: String(res.error), variant: "error" });
+          return;
+        }
         toast({ title: "Kuis dihapus", description: "Kuis beserta seluruh soal dan nilainya telah dihapus.", variant: "success" });
+        setOpen(false);
+      } catch {
+        toast({ title: "Gagal", description: "Kuis gagal dihapus. Silakan coba lagi.", variant: "error" });
       }
-      setOpen(false);
     });
   };
 
