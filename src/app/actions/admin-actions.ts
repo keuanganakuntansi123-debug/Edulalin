@@ -33,6 +33,37 @@ function fireActivity(input: Parameters<typeof logActivity>[0]) {
   logActivity(input).catch(() => undefined);
 }
 
+function revalidateModuleViews() {
+  for (const path of [
+    "/dashboard/admin/modules",
+    "/dashboard/admin/reports",
+    "/dashboard/guru/modules",
+    "/dashboard/murid/materi",
+    "/dashboard/polisi/modul",
+    "/dashboard/rw/modul",
+    "/dashboard/kelurahan/modul",
+    "/modul",
+  ]) {
+    revalidatePath(path);
+  }
+}
+
+function revalidateQuizViews() {
+  for (const path of [
+    "/dashboard/admin/quizzes",
+    "/dashboard/admin/reports",
+    "/dashboard/murid/quiz",
+    "/dashboard/murid/nilai",
+    "/dashboard/murid/materi",
+    "/dashboard/guru/quiz",
+    "/dashboard/polisi/kuis",
+    "/dashboard/rw/kuis",
+    "/dashboard/kelurahan/kuis",
+  ]) {
+    revalidatePath(path);
+  }
+}
+
 /** Strip key opsional dari object tanpa mutate original (untuk omit isSim). */
 function omitKey<T extends Record<string, unknown>, K extends keyof T>(
   obj: T,
@@ -327,6 +358,9 @@ export async function toggleModuleStatus(id: string) {
 
 export async function archiveModule(id: string) {
   const user = await requireRole("ADMIN");
+  const existing = await prisma.module.findUnique({ where: { id } });
+  if (!existing) return { error: "Modul tidak ditemukan" };
+  if (existing.deletedAt) return { error: "Modul sudah diarsipkan" };
   const mod = await prisma.module.update({
     where: { id },
     data: { status: "ARCHIVED", deletedAt: new Date() },
@@ -339,13 +373,35 @@ export async function archiveModule(id: string) {
     entityId: mod.id,
     metadata: { title: mod.title },
   });
-  revalidatePath("/dashboard/admin/modules");
-  revalidatePath("/modul");
+  revalidateModuleViews();
+  return { ok: true };
+}
+
+export async function restoreModule(id: string) {
+  const user = await requireRole("ADMIN");
+  const mod = await prisma.module.findUnique({ where: { id } });
+  if (!mod || !mod.deletedAt) return { error: "Modul arsip tidak ditemukan" };
+  await prisma.module.update({
+    where: { id },
+    data: { status: "ACTIVE", deletedAt: null },
+  });
+  fireActivity({
+    actorId: user.id,
+    schoolId: mod.schoolId ?? undefined,
+    action: "MODULE_RESTORE",
+    entity: "MODULE",
+    entityId: mod.id,
+    metadata: { title: mod.title },
+  });
+  revalidateModuleViews();
   return { ok: true };
 }
 
 export async function archiveQuiz(id: string) {
   const user = await requireRole("ADMIN");
+  const existing = await prisma.quiz.findUnique({ where: { id } });
+  if (!existing) return { error: "Kuis tidak ditemukan" };
+  if (existing.deletedAt) return { error: "Kuis sudah diarsipkan" };
   const quiz = await prisma.quiz.update({
     where: { id },
     data: { status: "ARCHIVED", deletedAt: new Date() },
@@ -357,7 +413,26 @@ export async function archiveQuiz(id: string) {
     entityId: quiz.id,
     metadata: { title: quiz.title },
   });
-  revalidatePath("/dashboard/admin/quizzes");
+  revalidateQuizViews();
+  return { ok: true };
+}
+
+export async function restoreQuiz(id: string) {
+  const user = await requireRole("ADMIN");
+  const quiz = await prisma.quiz.findUnique({ where: { id } });
+  if (!quiz || !quiz.deletedAt) return { error: "Kuis arsip tidak ditemukan" };
+  await prisma.quiz.update({
+    where: { id },
+    data: { status: "ACTIVE", deletedAt: null },
+  });
+  fireActivity({
+    actorId: user.id,
+    action: "QUIZ_RESTORE",
+    entity: "QUIZ",
+    entityId: quiz.id,
+    metadata: { title: quiz.title },
+  });
+  revalidateQuizViews();
   return { ok: true };
 }
 

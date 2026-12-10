@@ -5,10 +5,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ModuleForm } from "./module-form";
-import { createModule, toggleModuleStatus, archiveModule } from "@/app/actions/admin-actions";
+import { createModule, toggleModuleStatus, archiveModule, restoreModule } from "@/app/actions/admin-actions";
 import { fileUrl } from "@/lib/storage";
 import Link from "next/link";
-import { IdCard } from "lucide-react";
+import { Archive, IdCard, RotateCcw } from "lucide-react";
 import { ActionForm } from "@/components/ui/action-form";
 
 export const instant = false;
@@ -20,16 +20,31 @@ async function toggleModuleAction(id: string) {
 
 async function archiveModuleAction(id: string) {
   "use server";
-  await archiveModule(id);
+  return archiveModule(id);
+}
+
+async function restoreModuleAction(id: string) {
+  "use server";
+  return restoreModule(id);
 }
 
 export default async function AdminModulesPage() {
   await requireRole("ADMIN");
 
-  const [modules, schools] = await Promise.all([
+  const [modules, archivedModules, schools] = await Promise.all([
     prisma.module.findMany({
       where: { deletedAt: null },
       orderBy: [{ order: "asc" }, { createdAt: "desc" }],
+      include: {
+        school: { select: { name: true } },
+        _count: { select: { progresses: true, quizzes: true } },
+        moduleToSchools: { include: { school: { select: { name: true } } } },
+        contentFile: { select: { originalName: true, mimeType: true, size: true, storedName: true } },
+      },
+    }),
+    prisma.module.findMany({
+      where: { deletedAt: { not: null } },
+      orderBy: { deletedAt: "desc" },
       include: {
         school: { select: { name: true } },
         _count: { select: { progresses: true, quizzes: true } },
@@ -47,6 +62,7 @@ export default async function AdminModulesPage() {
     category: c,
     label: DISPLAY_CATEGORY_LABEL[c],
     modules: modules.filter((m) => categoryOf(m.educationLevel) === c),
+    archived: archivedModules.filter((m) => categoryOf(m.educationLevel) === c),
   }));
 
   return (
@@ -62,14 +78,19 @@ export default async function AdminModulesPage() {
         {/* Daftar modul */}
         <div className="lg:col-span-2 space-y-3">
           <div className="flex flex-wrap gap-2">
-            {byCategory.map(({ category, label, modules: ms }) => (
-              <details key={category} className="w-full" open={ms.length > 0}>
+            {byCategory.map(({ category, label, modules: ms, archived }) => (
+              <details key={category} className="w-full" open={ms.length > 0 || archived.length > 0}>
                 <summary className="flex cursor-pointer select-none items-center justify-between rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold hover:border-primary/50">
-                  <span>
+                  <span className="flex items-center gap-2">
                     Kategori {label}
                     <span className="ml-2 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
                       {ms.length}
                     </span>
+                    {archived.length > 0 && (
+                      <Badge variant="outline" className="gap-1">
+                        <Archive className="h-3 w-3" /> {archived.length} arsip
+                      </Badge>
+                    )}
                   </span>
                   <span className="text-xs text-muted-foreground">klik untuk buka/tutup</span>
                 </summary>
@@ -157,10 +178,51 @@ export default async function AdminModulesPage() {
                   {ms.length === 0 && (
                     <Card>
                       <CardContent className="pt-6 text-center text-muted-foreground">
-                        Belum ada modul pada kategori {label}.
+                        Belum ada modul aktif pada kategori {label}.
                       </CardContent>
                     </Card>
                   )}
+                  <details className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 p-3">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold">
+                      <span className="flex items-center gap-2">
+                        <Archive className="h-4 w-4 text-muted-foreground" /> Arsip kategori {label}
+                      </span>
+                      <Badge variant="secondary">{archived.length}</Badge>
+                    </summary>
+                    <div className="mt-3 space-y-3">
+                      {archived.map((m) => (
+                        <Card key={m.id}>
+                          <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4">
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <h3 className="font-semibold">{m.title}</h3>
+                                <Badge variant="secondary">{levelDisplayLabel(m.educationLevel)}</Badge>
+                                <Badge variant="outline">Diarsipkan</Badge>
+                              </div>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                {m.moduleType} • {m._count.progresses} progres tersimpan • {m._count.quizzes} kuis
+                                {m.deletedAt ? ` • ${m.deletedAt.toLocaleDateString("id-ID")}` : ""}
+                              </p>
+                            </div>
+                            <ActionForm
+                              action={restoreModuleAction.bind(null, m.id)}
+                              successMessage="Modul berhasil dipulihkan dan diaktifkan kembali"
+                              confirmMessage={`Pulihkan modul "${m.title}"? Modul akan kembali tersedia bagi pengguna yang sesuai.`}
+                            >
+                              <Button type="submit" size="sm" variant="outline">
+                                <RotateCcw className="mr-1 h-4 w-4" /> Pulihkan
+                              </Button>
+                            </ActionForm>
+                          </CardContent>
+                        </Card>
+                      ))}
+                      {archived.length === 0 && (
+                        <p className="py-4 text-center text-sm text-muted-foreground">
+                          Belum ada modul yang diarsipkan pada kategori {label}.
+                        </p>
+                      )}
+                    </div>
+                  </details>
                 </div>
               </details>
             ))}
