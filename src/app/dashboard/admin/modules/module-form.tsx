@@ -8,6 +8,7 @@ import { FileUpload } from "@/components/upload/file-upload";
 import { MultiSchoolSelect } from "@/components/upload/multi-school-select";
 import { ModuleThumbnail } from "@/components/dashboard/module-thumbnail";
 import { UploadCloud, X, FileText, IdCard } from "lucide-react";
+import { classOptionsForLevel } from "@/lib/constants";
 
 type UploadedMeta = {
   id: string;
@@ -36,6 +37,7 @@ export function ModuleForm({
     description?: string;
     isSim?: boolean;
     educationLevel?: string;
+    classLevel?: string | null;
     moduleType?: string;
     contentUrl?: string | null;
     thumbnailUrl?: string | null;
@@ -52,9 +54,8 @@ export function ModuleForm({
   const [educationLevel, setEducationLevel] = useState(
     initialSim ? "SMA" : (defaultValues?.educationLevel ?? "SMA")
   );
-  const [isSim, setIsSim] = useState(
-    initialSim
-  );
+  const [isSim, setIsSim] = useState(initialSim);
+  const [classLevel, setClassLevel] = useState(defaultValues?.classLevel ?? "");
   const [content, setContent] = useState<UploadedMeta | null>(defaultValues?.contentFile ?? null);
   const [thumbnail, setThumbnail] = useState<UploadedMeta | null>(
     defaultValues?.thumbnailFile ?? null
@@ -65,16 +66,20 @@ export function ModuleForm({
   const effectiveLevel = isSim ? "SIM" : educationLevel;
   const isSimSelected = isSim;
   const canSim = educationLevel === "SMA" || educationLevel === "SMK";
+  const classOptions = classOptionsForLevel(isSim ? educationLevel : educationLevel);
 
   // Saat mengganti jenjang dari SMA/SMK ke lain, matikan toggle SIM.
   const changeLevel = (v: string) => {
     setEducationLevel(v);
+    setClassLevel("");
     if (v !== "SMA" && v !== "SMK") setIsSim(false);
   };
 
   // Hidden field: kategori yang benar-benar disimpan (SIM jadi nilai khusus).
   const submit = (formData: FormData) => {
     formData.set("educationLevel", effectiveLevel);
+    formData.set("categoryLevel", educationLevel);
+    formData.set("classLevel", classLevel);
     startTransition(async () => {
       const res = await action(formData);
       if (res && "error" in res && res.error) {
@@ -86,6 +91,7 @@ export function ModuleForm({
           setContent(null);
           setThumbnail(null);
           setIsSim(false);
+          setClassLevel("");
         }
       }
     });
@@ -118,6 +124,24 @@ export function ModuleForm({
         </Select>
         <p className="text-xs text-muted-foreground">
           Materi hanya tampil untuk murid pada jenjang yang dipilih. SMA dan SMK dikelola terpisah.
+        </p>
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="classLevel">Kelas Penerima</Label>
+        <Select
+          id="classLevel"
+          name="classLevel"
+          value={classLevel}
+          onChange={(e) => setClassLevel(e.target.value)}
+        >
+          <option value="">Semua Kelas Jenjang {educationLevel}</option>
+          {classOptions.map((kelas) => (
+            <option key={kelas} value={kelas}>Kelas {kelas}</option>
+          ))}
+        </Select>
+        <p className="text-xs text-muted-foreground">
+          Pilih satu kelas atau biarkan &quot;Semua Kelas&quot; untuk seluruh kelas pada jenjang ini.
         </p>
       </div>
 

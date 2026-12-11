@@ -164,10 +164,27 @@ export const CLASS_OPTIONS_BY_LEVEL: Record<"SD" | "SMP" | "SMA" | "SMK", string
  */
 export function classOptionsForLevel(level: EducationLevel | string | null | undefined): string[] {
   const lvl = String(level ?? "").toUpperCase();
+  if (lvl === "SIM") return CLASS_OPTIONS_BY_LEVEL.SMA;
   if (lvl === "SD" || lvl === "SMP" || lvl === "SMA" || lvl === "SMK") {
     return CLASS_OPTIONS_BY_LEVEL[lvl];
   }
   return [];
+}
+
+export function validateClassForLevel(
+  level: EducationLevel | string | null | undefined,
+  classLevel: string | null | undefined
+): { ok: true; classLevel: string | null } | { ok: false; error: string } {
+  const normalized = String(classLevel ?? "").trim();
+  if (!normalized) return { ok: true, classLevel: null };
+  const allowed = classOptionsForLevel(level);
+  if (!allowed.includes(normalized)) {
+    return {
+      ok: false,
+      error: `Kelas ${normalized} tidak sesuai dengan jenjang ${levelDisplayLabel(level)}. Pilih kelas ${allowed.join(", ")}.`,
+    };
+  }
+  return { ok: true, classLevel: normalized };
 }
 
 // =====================================================================

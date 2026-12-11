@@ -309,6 +309,7 @@ export async function getModuleForUser(params: {
     role: Role;
     schoolId: string | null;
     educationLevel: EducationLevel | null;
+    classLevel?: string | null;
     birthDate: Date | null;
   };
 }) {
@@ -322,6 +323,7 @@ export async function getModuleForUser(params: {
     },
   });
   if (!mod) return null;
+  if (user.role === "MURID" && mod.classLevel && mod.classLevel !== user.classLevel) return null;
 
   // ADMIN boleh semua
   if (user.role === "ADMIN") return mod;

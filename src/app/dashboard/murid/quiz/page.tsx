@@ -58,7 +58,9 @@ export default async function QuizPage() {
     orderBy: { createdAt: "desc" },
   });
   const visibleQuizzes = quizzes.filter(
-    (q) => q.educationLevel !== "SIM" || simAllowed
+    (q) =>
+      (q.educationLevel !== "SIM" || simAllowed) &&
+      (!q.classLevel || q.classLevel === user.classLevel)
   );
   const hasSimQuizLocked = quizzes.some(
     (q) => q.educationLevel === "SIM" && !simAllowed

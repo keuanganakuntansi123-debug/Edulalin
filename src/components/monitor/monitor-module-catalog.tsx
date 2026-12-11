@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ModuleThumbnail } from "@/components/dashboard/module-thumbnail";
 import { Eye, FileText, Video, Link as LinkIcon, BookOpen, Building2, School as SchoolIcon } from "lucide-react";
-import { LEVEL_LABEL, levelDisplayLabel } from "@/lib/constants";
+import { LEVEL_LABEL, levelDisplayLabel, classOptionsForLevel } from "@/lib/constants";
 import { groupModulesByLevelThenSchool, listMonitorModules } from "@/lib/monitor-service";
 import type { MonitorScope } from "@/lib/region-scope";
 import { MonitorFilters } from "@/components/monitor/monitor-filters";
@@ -24,14 +24,16 @@ export async function MonitorModuleCatalog({
 }: {
   scope: MonitorScope;
   basePath: string;
-  searchParams: { level?: string; schoolId?: string; q?: string };
+  searchParams: { level?: string; schoolId?: string; q?: string; classLevel?: string };
 }) {
   const level = searchParams.level ?? "all";
   const modules = await listMonitorModules(scope, {
     level,
     schoolId: searchParams.schoolId,
     q: (searchParams.q ?? "").trim(),
-  });
+  }).then((items) => searchParams.classLevel && searchParams.classLevel !== "all"
+    ? items.filter((m) => !m.classLevel || m.classLevel === searchParams.classLevel)
+    : items);
   const groups = groupModulesByLevelThenSchool(modules);
   const totalReads = modules.reduce((a, m) => a + m._count.progresses, 0);
 
@@ -67,6 +69,10 @@ export async function MonitorModuleCatalog({
           levels={levels}
           schoolId={searchParams.schoolId}
           schools={schools}
+          classLevel={searchParams.classLevel}
+          classLevels={level !== "all"
+            ? classOptionsForLevel(level).map((kelas) => ({ value: kelas, label: `Kelas ${kelas}` }))
+            : []}
           q={searchParams.q}
           placeholder="Cari judul modul..."
         />

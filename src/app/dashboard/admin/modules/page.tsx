@@ -110,6 +110,7 @@ export default async function AdminModulesPage() {
                                   <IdCard className="mr-1 h-3 w-3" /> SIM
                                 </Badge>
                               )}
+                              <Badge variant="outline">{m.classLevel ? `Kelas ${m.classLevel}` : "Semua Kelas"}</Badge>
                               {m.moduleToSchools.length > 0 ? (
                                 <Badge variant="warning">{m.moduleToSchools.length} sekolah</Badge>
                               ) : m.school ? (

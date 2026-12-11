@@ -6,14 +6,24 @@ import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/form";
 import Link from "next/link";
 import { Eye } from "lucide-react";
+import { classOptionsForLevel } from "@/lib/constants";
 
 export const instant = false;
 
-export default async function GuruMuridPage() {
+export default async function GuruMuridPage({ searchParams }: { searchParams: Promise<{ level?: string; classLevel?: string }> }) {
   const user = await requireRole("GURU");
+  const params = await searchParams;
+  const level = params.level ?? "all";
+  const classLevel = params.classLevel ?? "all";
 
   const murid = await prisma.user.findMany({
-    where: { schoolId: user.schoolId, role: "MURID", deletedAt: null },
+    where: {
+      schoolId: user.schoolId,
+      role: "MURID",
+      deletedAt: null,
+      ...(level !== "all" ? { educationLevel: level as "SD" | "SMP" | "SMA" | "SMK" } : {}),
+      ...(classLevel !== "all" ? { classLevel } : {}),
+    },
     orderBy: { name: "asc" },
     include: {
       moduleProgress: {
@@ -34,6 +44,20 @@ export default async function GuruMuridPage() {
       <p className="mt-1 text-muted-foreground">
         Pantau progress dan nilai murid di sekolah Anda ({user.school?.name ?? "-"}).
       </p>
+
+      <form className="mt-4 flex flex-wrap gap-2" method="get">
+        <select name="level" defaultValue={level} aria-label="Filter jenjang" className="rounded-lg border border-border bg-white px-3 py-2 text-sm">
+          <option value="all">Semua Jenjang</option>
+          {["SD", "SMP", "SMA", "SMK"].map((item) => <option key={item} value={item}>{levelDisplayLabel(item)}</option>)}
+        </select>
+        {level !== "all" && (
+          <select name="classLevel" defaultValue={classLevel} aria-label="Filter kelas" className="rounded-lg border border-border bg-white px-3 py-2 text-sm">
+            <option value="all">Semua Kelas</option>
+            {classOptionsForLevel(level).map((kelas) => <option key={kelas} value={kelas}>Kelas {kelas}</option>)}
+          </select>
+        )}
+        <button type="submit" className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Terapkan Filter</button>
+      </form>
 
       <div className="mt-6 grid gap-3 sm:grid-cols-2">
         {murid.map((m) => {

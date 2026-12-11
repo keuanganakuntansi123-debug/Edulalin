@@ -102,6 +102,7 @@ export default async function AdminQuizzesPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <h3 className="font-semibold">{q.title}</h3>
                             <Badge variant="secondary">{levelDisplayLabel(q.educationLevel)}</Badge>
+                            <Badge variant="outline">{q.classLevel ? `Kelas ${q.classLevel}` : "Semua Kelas"}</Badge>
                             {q.quizToSchools.length > 0 ? (
                               <Badge variant="warning">{q.quizToSchools.length} sekolah</Badge>
                             ) : q.school ? (

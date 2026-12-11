@@ -42,6 +42,7 @@ export async function saveProgressAction(formData: FormData) {
       role: user.role,
       schoolId: user.schoolId,
       educationLevel: user.educationLevel,
+      classLevel: user.classLevel,
       birthDate: user.birthDate,
     },
   });
@@ -104,6 +105,9 @@ export async function startQuizAction(quizId: string) {
     include: { questions: true, quizToSchools: { select: { schoolId: true } } },
   });
   if (!quiz) return { error: "Kuis tidak dapat diakses" };
+  if (quiz.classLevel && quiz.classLevel !== user.classLevel) {
+    return { error: "Kuis tidak ditujukan untuk kelas Anda" };
+  }
 
   // Modul/kunci SIM hanya untuk murid >= 17 tahun
   if (quiz.educationLevel === "SIM" && !canAccessSim(user.birthDate)) {

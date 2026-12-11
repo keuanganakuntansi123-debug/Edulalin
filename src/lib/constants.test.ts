@@ -16,6 +16,7 @@ import {
   schoolPrefixFor,
   normalizeIdentityName,
   classOptionsForLevel,
+  validateClassForLevel,
 } from "@/lib/constants";
 import { canAccessSim } from "@/lib/module-service";
 
@@ -234,6 +235,27 @@ describe("detectSchoolType", () => {
   });
 });
 
+describe("classLevel distribution", () => {
+  it("mengembalikan pilihan kelas sesuai jenjang", () => {
+    expect(classOptionsForLevel("SD")).toEqual(["1", "2", "3", "4", "5", "6"]);
+    expect(classOptionsForLevel("SMP")).toEqual(["7", "8", "9"]);
+    expect(classOptionsForLevel("SMA")).toEqual(["10", "11", "12"]);
+    expect(classOptionsForLevel("SMK")).toEqual(["10", "11", "12"]);
+  });
+
+  it("menerima semua kelas kosong dan menolak kombinasi jenjang-kelas", () => {
+    expect(validateClassForLevel("SD", null)).toEqual({ ok: true, classLevel: null });
+    expect(validateClassForLevel("SMP", "8")).toEqual({ ok: true, classLevel: "8" });
+    expect(validateClassForLevel("SMA", "12")).toEqual({ ok: true, classLevel: "12" });
+    expect(validateClassForLevel("SD", "10").ok).toBe(false);
+  });
+
+  it("SIM tetap memakai pilihan kelas SMA/SMK", () => {
+    expect(classOptionsForLevel("SIM")).toEqual(["10", "11", "12"]);
+    expect(validateClassForLevel("SMA", "11").ok).toBe(true);
+  });
+});
+
 describe("validateSchoolName", () => {
   it("menerima sekolah negeri & swasta sesuai format", () => {
     expect(validateSchoolName("smkn 15 jakarta").ok).toBe(true);
@@ -274,6 +296,6 @@ describe("classOptionsForLevel", () => {
   it("kosong bila jenjang belum dipilih", () => {
     expect(classOptionsForLevel("")).toEqual([]);
     expect(classOptionsForLevel(null)).toEqual([]);
-    expect(classOptionsForLevel("SIM")).toEqual([]);
+    expect(classOptionsForLevel("SIM")).toEqual(["10", "11", "12"]);
   });
 });

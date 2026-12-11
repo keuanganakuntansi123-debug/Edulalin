@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { CheckCircle2, XCircle, Eye } from "lucide-react";
 import { prisma } from "@/lib/prisma";
-import { LEVEL_LABEL } from "@/lib/constants";
+import { LEVEL_LABEL, classOptionsForLevel } from "@/lib/constants";
 import { attemptFilter, buildAttemptWhere, schoolFilter } from "@/lib/monitor-service";
 import type { MonitorScope } from "@/lib/region-scope";
 import { MonitorFilters } from "@/components/monitor/monitor-filters";
@@ -21,12 +21,13 @@ export async function MonitorQuizMonitoring({
 }: {
   scope: MonitorScope;
   basePath: string;
-  searchParams: { schoolId?: string; q?: string; status?: string; level?: string };
+  searchParams: { schoolId?: string; q?: string; status?: string; level?: string; classLevel?: string };
 }) {
   const where = buildAttemptWhere(scope, {
     schoolId: searchParams.schoolId,
     q: (searchParams.q ?? "").trim(),
     status: searchParams.status,
+    classLevel: searchParams.classLevel,
   });
   const level = searchParams.level ?? "all";
   if (level !== "all") {
@@ -87,6 +88,10 @@ export async function MonitorQuizMonitoring({
           levels={levels}
           schoolId={searchParams.schoolId}
           schools={schools.map((s) => ({ id: s.id, name: s.name }))}
+          classLevel={searchParams.classLevel}
+          classLevels={level !== "all"
+            ? classOptionsForLevel(level).map((kelas) => ({ value: kelas, label: `Kelas ${kelas}` }))
+            : []}
           q={searchParams.q}
           status={searchParams.status}
           showStatus

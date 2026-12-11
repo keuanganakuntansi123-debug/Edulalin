@@ -6,14 +6,27 @@ import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { CheckCircle2, XCircle, Eye, TrendingUp, TrendingDown, Minus, Target } from "lucide-react";
 import { PrintScoresClient } from "./print-scores-client";
+import { classOptionsForLevel, levelDisplayLabel } from "@/lib/constants";
 
 export const instant = false;
 
-export default async function GuruQuizPage() {
+export default async function GuruQuizPage({ searchParams }: { searchParams: Promise<{ level?: string; classLevel?: string }> }) {
   const user = await requireRole("GURU");
+  const params = await searchParams;
+  const level = params.level ?? "all";
+  const classLevel = params.classLevel ?? "all";
 
   const attempts = await prisma.quizAttempt.findMany({
-    where: { status: "COMPLETED", user: { schoolId: user.schoolId, role: "MURID" } },
+    where: {
+      status: "COMPLETED",
+      user: {
+        schoolId: user.schoolId,
+        role: "MURID",
+        ...(classLevel !== "all" ? { classLevel } : {}),
+        ...(level !== "all" ? { educationLevel: level as "SD" | "SMP" | "SMA" | "SMK" } : {}),
+      },
+      ...(level !== "all" ? { quiz: { educationLevel: level as "SD" | "SMP" | "SMA" | "SMK" | "SIM" } } : {}),
+    },
     orderBy: { submittedAt: "desc" },
     take: 500,
     include: {
@@ -27,7 +40,7 @@ export default async function GuruQuizPage() {
           school: { select: { name: true } },
         },
       },
-      quiz: { select: { title: true, minScore: true, kind: true, moduleId: true, module: { select: { title: true } } } },
+      quiz: { select: { title: true, minScore: true, kind: true, moduleId: true, educationLevel: true, classLevel: true, module: { select: { title: true } } } },
     },
   });
 
@@ -58,6 +71,20 @@ export default async function GuruQuizPage() {
       <p className="mt-1 text-muted-foreground">
         Hasil pengerjaan kuis murid di {user.school?.name ?? "sekolah Anda"}. Notifikasi muncul otomatis saat murid menyelesaikan kuis.
       </p>
+
+      <form className="mt-4 flex flex-wrap gap-2" method="get">
+        <select name="level" defaultValue={level} aria-label="Filter jenjang" className="rounded-lg border border-border bg-white px-3 py-2 text-sm">
+          <option value="all">Semua Jenjang</option>
+          {["SD", "SMP", "SMA", "SMK"].map((item) => <option key={item} value={item}>{levelDisplayLabel(item)}</option>)}
+        </select>
+        {level !== "all" && (
+          <select name="classLevel" defaultValue={classLevel} aria-label="Filter kelas" className="rounded-lg border border-border bg-white px-3 py-2 text-sm">
+            <option value="all">Semua Kelas</option>
+            {classOptionsForLevel(level).map((kelas) => <option key={kelas} value={kelas}>Kelas {kelas}</option>)}
+          </select>
+        )}
+        <button type="submit" className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Terapkan Filter</button>
+      </form>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {[

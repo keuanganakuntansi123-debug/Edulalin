@@ -11,7 +11,16 @@ export default async function MuridNilaiPage() {
   const user = await requireRole("MURID");
 
   const attempts = await prisma.quizAttempt.findMany({
-    where: { userId: user.id, status: "COMPLETED" },
+    where: {
+      userId: user.id,
+      status: "COMPLETED",
+      quiz: {
+        OR: [
+          { classLevel: null },
+          ...(user.classLevel ? [{ classLevel: user.classLevel }] : []),
+        ],
+      },
+    },
     include: {
       quiz: { select: { id: true, title: true, minScore: true, educationLevel: true, kind: true, moduleId: true, module: { select: { title: true } } } },
     },

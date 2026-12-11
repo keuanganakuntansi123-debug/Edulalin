@@ -10,6 +10,7 @@ import { UploadCloud, X, CheckCircle2, Eye } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { PdfReviewModal, type ReviewQuestion } from "./pdf-review-modal";
 import type { ExtractionReport } from "@/lib/pdf-parser";
+import { classOptionsForLevel } from "@/lib/constants";
 
 type UploadedMeta = {
   id: string;
@@ -57,6 +58,7 @@ export function QuizForm({
   const [pdfFile, setPdfFile] = useState<UploadedMeta | null>(null);
   const [pdfResult, setPdfResult] = useState<PdfExtractResult | null>(null);
   const [educationLevel, setEducationLevel] = useState("SMA");
+  const [classLevel, setClassLevel] = useState("");
   const [kind, setKind] = useState<"GENERAL" | "PRE_TEST" | "POST_TEST">("GENERAL");
   const [isSim, setIsSim] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -66,9 +68,11 @@ export function QuizForm({
   const effectiveLevel = isSim ? "SIM" : educationLevel;
   const isSimSelected = isSim;
   const canSim = educationLevel === "SMA" || educationLevel === "SMK";
+  const classOptions = classOptionsForLevel(educationLevel);
 
   const changeLevel = (v: string) => {
     setEducationLevel(v);
+    setClassLevel("");
     if (v !== "SMA" && v !== "SMK") setIsSim(false);
   };
 
@@ -78,6 +82,8 @@ export function QuizForm({
   const submit = (formData: FormData) => {
     startTransition(async () => {
       formData.set("educationLevel", effectiveLevel);
+      formData.set("categoryLevel", educationLevel);
+      formData.set("classLevel", classLevel);
       if (mode === "pdf" && pdfResult) {
         // Re-ekstrak pratinjau yang sudah diedit admin (kunci, pembahasan)
         const questions = finalQuestions.map((q) => ({
@@ -101,6 +107,8 @@ export function QuizForm({
             schoolIds: formData.getAll("schoolIds").map(String),
             sourceFileId: pdfResult.fileId,
             educationLevel: effectiveLevel,
+            categoryLevel: educationLevel,
+            classLevel,
             shuffle: formData.get("shuffle") === "on",
             showDiscussion: formData.get("showDiscussion") === "on",
             showResult: formData.get("showResult") === "on",
@@ -289,6 +297,24 @@ export function QuizForm({
           </Select>
           <p className="text-xs text-muted-foreground">
             Kuis hanya tampil untuk murid pada jenjang yang dipilih. SMA dan SMK dikelola terpisah.
+          </p>
+        </div>
+
+        <div className="grid gap-2">
+          <Label htmlFor="classLevel">Kelas Penerima</Label>
+          <Select
+            id="classLevel"
+            name="classLevel"
+            value={classLevel}
+            onChange={(e) => setClassLevel(e.target.value)}
+          >
+            <option value="">Semua Kelas Jenjang {educationLevel}</option>
+            {classOptions.map((kelas) => (
+              <option key={kelas} value={kelas}>Kelas {kelas}</option>
+            ))}
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            Pilih satu kelas atau biarkan &quot;Semua Kelas&quot; untuk seluruh kelas pada jenjang ini.
           </p>
         </div>
 

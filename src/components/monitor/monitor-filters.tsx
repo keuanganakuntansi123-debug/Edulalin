@@ -18,6 +18,8 @@ export function MonitorFilters({
   q,
   status,
   showStatus,
+  classLevel,
+  classLevels,
   placeholder = "Cari...",
 }: {
   level: string;
@@ -27,6 +29,8 @@ export function MonitorFilters({
   q?: string;
   status?: string;
   showStatus?: boolean;
+  classLevel?: string;
+  classLevels?: FilterOption[];
   placeholder?: string;
 }) {
   const router = useRouter();
@@ -34,7 +38,7 @@ export function MonitorFilters({
 
   const push = (patch: Record<string, string>) => {
     const params = new URLSearchParams();
-    const next = { level, schoolId, q, status, ...patch };
+    const next = { level, schoolId, q, status, classLevel, ...patch };
     for (const [key, value] of Object.entries(next)) {
       if (value && value !== "all") params.set(key, value);
     }
@@ -55,6 +59,20 @@ export function MonitorFilters({
             <option key={l.value} value={l.value}>
               {l.label}
             </option>
+          ))}
+        </select>
+      )}
+
+      {classLevels && classLevels.length > 0 && (
+        <select
+          aria-label="Filter kelas"
+          value={classLevel || "all"}
+          onChange={(e) => push({ classLevel: e.target.value })}
+          className="rounded-lg border border-border bg-white px-3 py-2 text-sm"
+        >
+          <option value="all">Semua Kelas</option>
+          {classLevels.map((kelas) => (
+            <option key={kelas.value} value={kelas.value}>{kelas.label}</option>
           ))}
         </select>
       )}
@@ -99,6 +117,7 @@ export function MonitorFilters({
         {level && level !== "all" && <input type="hidden" name="level" value={level} />}
         {schoolId && schoolId !== "all" && <input type="hidden" name="schoolId" value={schoolId} />}
         {status && <input type="hidden" name="status" value={status} />}
+        {classLevel && classLevel !== "all" && <input type="hidden" name="classLevel" value={classLevel} />}
         <div className="relative">
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input name="q" defaultValue={q ?? ""} placeholder={placeholder} className="w-56 pl-9" />

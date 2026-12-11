@@ -4,18 +4,24 @@ import { LEVEL_LABEL } from "@/lib/constants";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Progress } from "@/components/ui/form";
+import { classOptionsForLevel, levelDisplayLabel } from "@/lib/constants";
 
 export const instant = false;
 
-export default async function GuruReportsPage() {
+export default async function GuruReportsPage({ searchParams }: { searchParams: Promise<{ level?: string; classLevel?: string }> }) {
   const user = await requireRole("GURU");
+  const params = await searchParams;
+  const level = params.level ?? "all";
+  const classLevel = params.classLevel ?? "all";
 
   const [modules, muridCount, attempts] = await Promise.all([
     prisma.module.findMany({
       where: {
         deletedAt: null,
         status: "ACTIVE",
-        OR: [
+        ...(level !== "all" ? { educationLevel: level as "SD" | "SMP" | "SMA" | "SMK" | "SIM" } : {}),
+        ...(classLevel !== "all" ? { OR: [{ classLevel: null }, { classLevel }] } : {}),
+        OR:[
           { schoolId: null, moduleToSchools: { none: {} } },
           ...(user.schoolId
             ? [
@@ -32,7 +38,15 @@ export default async function GuruReportsPage() {
       },
       orderBy: [{ order: "asc" }, { createdAt: "desc" }],
     }),
-    prisma.user.count({ where: { role: "MURID", schoolId: user.schoolId, deletedAt: null } }),
+    prisma.user.count({
+      where: {
+        role: "MURID",
+        schoolId: user.schoolId,
+        deletedAt: null,
+        ...(level !== "all" ? { educationLevel: level as "SD" | "SMP" | "SMA" | "SMK" } : {}),
+        ...(classLevel !== "all" ? { classLevel } : {}),
+      },
+    }),
     prisma.quizAttempt.count({
       where: { status: "COMPLETED", user: { schoolId: user.schoolId, role: "MURID" } },
     }),
@@ -44,6 +58,20 @@ export default async function GuruReportsPage() {
       <p className="mt-1 text-muted-foreground">
         Ringkasan penggunaan modul oleh murid di {user.school?.name ?? "sekolah Anda"}.
       </p>
+
+      <form className="mt-4 flex flex-wrap gap-2" method="get">
+        <select name="level" defaultValue={level} aria-label="Filter jenjang" className="rounded-lg border border-border bg-white px-3 py-2 text-sm">
+          <option value="all">Semua Jenjang</option>
+          {["SD", "SMP", "SMA", "SMK"].map((item) => <option key={item} value={item}>{levelDisplayLabel(item)}</option>)}
+        </select>
+        {level !== "all" && (
+          <select name="classLevel" defaultValue={classLevel} aria-label="Filter kelas" className="rounded-lg border border-border bg-white px-3 py-2 text-sm">
+            <option value="all">Semua Kelas</option>
+            {classOptionsForLevel(level).map((kelas) => <option key={kelas} value={kelas}>Kelas {kelas}</option>)}
+          </select>
+        )}
+        <button type="submit" className="rounded-lg border border-border bg-white px-3 py-2 text-sm font-medium hover:bg-slate-50">Terapkan Filter</button>
+      </form>
 
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         {[

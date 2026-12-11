@@ -4,6 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { logActivity } from "@/lib/audit";
 import { z } from "zod";
 import { validateCategorySchoolMatch } from "@/lib/module-service";
+import { validateClassForLevel } from "@/lib/constants";
 
 export const instant = false;
 
@@ -16,6 +17,8 @@ const schema = z.object({
   schoolIds: z.array(z.string()).default([]),
   sourceFileId: z.string().min(1),
   educationLevel: z.string().optional().nullable(),
+  categoryLevel: z.string().optional().nullable(),
+  classLevel: z.string().optional().nullable(),
   shuffle: z.boolean().default(false),
   showDiscussion: z.boolean().default(true),
   showResult: z.boolean().default(true),
@@ -85,6 +88,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: levelMatch.error }, { status: 400 });
   }
   const educationLevel = levelMatch.level;
+  const categoryLevel = String(data.categoryLevel ?? rawLevel).toUpperCase();
+  const classValidation = validateClassForLevel(rawLevel === "SIM" ? categoryLevel : educationLevel, data.classLevel);
+  if (!classValidation.ok) {
+    return NextResponse.json({ error: classValidation.error }, { status: 400 });
+  }
 
   if (data.kind !== "GENERAL" && !data.moduleId) {
     return NextResponse.json(
@@ -145,7 +153,7 @@ export async function POST(req: NextRequest) {
         moduleId: data.moduleId || null,
         kind: data.kind,
         educationLevel,
-        classLevel: null,
+        classLevel: classValidation.classLevel,
         minScore: data.minScore,
         shuffle: data.shuffle,
         showDiscussion: data.showDiscussion,

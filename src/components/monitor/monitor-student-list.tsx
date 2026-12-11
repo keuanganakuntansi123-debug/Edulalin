@@ -1,7 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Users, GraduationCap } from "lucide-react";
-import { levelDisplayLabel } from "@/lib/constants";
+import { levelDisplayLabel, classOptionsForLevel } from "@/lib/constants";
 import { listMonitorMurid } from "@/lib/monitor-service";
 import type { MonitorScope } from "@/lib/region-scope";
 import { MonitorFilters } from "@/components/monitor/monitor-filters";
@@ -17,7 +17,7 @@ export async function MonitorStudentList({
   searchParams,
 }: {
   scope: MonitorScope;
-  searchParams: { level?: string; schoolId?: string; q?: string };
+  searchParams: { level?: string; schoolId?: string; q?: string; classLevel?: string };
 }) {
   const level = searchParams.level ?? "all";
   const schoolId = searchParams.schoolId ?? "all";
@@ -33,6 +33,7 @@ export async function MonitorStudentList({
   const murid = all.filter((m) => {
     if (level !== "all" && m.school?.educationLevel !== level) return false;
     if (schoolId !== "all" && m.school?.id !== schoolId) return false;
+    if (searchParams.classLevel && searchParams.classLevel !== "all" && m.classLevel !== searchParams.classLevel) return false;
     if (q && !m.name.toLowerCase().includes(q) && !m.email.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -75,6 +76,10 @@ export async function MonitorStudentList({
           levels={levels}
           schoolId={schoolId}
           schools={schools}
+          classLevel={searchParams.classLevel}
+          classLevels={level !== "all"
+            ? classOptionsForLevel(level).map((kelas) => ({ value: kelas, label: `Kelas ${kelas}` }))
+            : []}
           q={searchParams.q}
           placeholder="Cari nama/email murid..."
         />

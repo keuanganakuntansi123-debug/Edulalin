@@ -8,7 +8,7 @@ import { moduleSchema, quizSchema, questionSchema } from "@/lib/validations";
 import { removeStoredFile, fileUrl, readStoredBuffer } from "@/lib/storage";
 import { validateCategorySchoolMatch } from "@/lib/module-service";
 import { notifyNewModule } from "@/lib/notification-service";
-import { normalizeIdentityName, validateSchoolName } from "@/lib/constants";
+import { normalizeIdentityName, validateSchoolName, validateClassForLevel } from "@/lib/constants";
 import { normalizeRtNumber, resolveRegionByName } from "@/lib/region-resolve";
 import { countInvalidKeys } from "@/lib/quiz-keys";
 import type { ZodError } from "zod";
@@ -82,6 +82,8 @@ export async function createModule(formData: FormData) {
   const thumbnailUrl = formData.get("thumbnailUrl") ? String(formData.get("thumbnailUrl")) : null;
   const schoolIds = formData.getAll("schoolIds").map(String).filter(Boolean);
   const rawLevel = String(formData.get("educationLevel") ?? "").toUpperCase();
+  const categoryLevel = String(formData.get("categoryLevel") ?? rawLevel).toUpperCase();
+  const classLevel = String(formData.get("classLevel") ?? "").trim() || null;
   const isSim = rawLevel === "SIM";
   const parsed = moduleSchema.safeParse({
     title: formData.get("title"),
@@ -107,6 +109,8 @@ export async function createModule(formData: FormData) {
   const levelMatch = await validateCategorySchoolMatch(rawLevel, schoolIds);
   if (levelMatch.error) return { error: levelMatch.error };
   const educationLevel = levelMatch.level;
+  const classValidation = validateClassForLevel(rawLevel === "SIM" ? categoryLevel : educationLevel, classLevel);
+  if (!classValidation.ok) return { error: classValidation.error };
 
   // Gantikan URL dengan file jika diunggah
   const finalContentUrl = contentFileId ? undefined : contentUrl;
@@ -116,7 +120,7 @@ export async function createModule(formData: FormData) {
     data: {
       ...moduleData,
       educationLevel,
-      classLevel: null,
+      classLevel: classValidation.classLevel,
       contentUrl: finalContentUrl,
       thumbnailUrl: finalThumbnailUrl,
       contentFileId,
@@ -141,6 +145,7 @@ export async function createModule(formData: FormData) {
       moduleId: mod.id,
       title: mod.title,
       educationLevel,
+      classLevel: classValidation.classLevel,
       schoolId: mod.schoolId,
       schoolIds,
       publishedAt: new Date(),
@@ -159,6 +164,8 @@ export async function updateModule(id: string, formData: FormData) {
   const thumbnailUrl = formData.get("thumbnailUrl") ? String(formData.get("thumbnailUrl")) : null;
   const schoolIds = formData.getAll("schoolIds").map(String).filter(Boolean);
   const rawLevel = String(formData.get("educationLevel") ?? "").toUpperCase();
+  const categoryLevel = String(formData.get("categoryLevel") ?? rawLevel).toUpperCase();
+  const classLevel = String(formData.get("classLevel") ?? "").trim() || null;
   const isSim = rawLevel === "SIM";
   const parsed = moduleSchema.safeParse({
     title: formData.get("title"),
@@ -186,6 +193,8 @@ export async function updateModule(id: string, formData: FormData) {
   const levelMatch = await validateCategorySchoolMatch(rawLevel, schoolIds);
   if (levelMatch.error) return { error: levelMatch.error };
   const educationLevel = levelMatch.level;
+  const classValidation = validateClassForLevel(rawLevel === "SIM" ? categoryLevel : educationLevel, classLevel);
+  if (!classValidation.ok) return { error: classValidation.error };
 
   const finalContentUrl = contentFileId ? undefined : contentUrl;
   const finalThumbnailUrl = thumbnailFileId ? undefined : thumbnailUrl;
@@ -197,7 +206,7 @@ export async function updateModule(id: string, formData: FormData) {
       data: {
         ...moduleData,
         educationLevel,
-        classLevel: null,
+        classLevel: classValidation.classLevel,
         contentUrl: finalContentUrl,
         thumbnailUrl: finalThumbnailUrl,
         contentFileId,
@@ -242,6 +251,7 @@ export async function updateModule(id: string, formData: FormData) {
       moduleId: mod.id,
       title: mod.title,
       educationLevel,
+      classLevel: classValidation.classLevel,
       schoolId: mod.schoolId,
       schoolIds,
       publishedAt: new Date(),
@@ -257,6 +267,8 @@ export async function createQuiz(formData: FormData) {
   const schoolIds = formData.getAll("schoolIds").map(String).filter(Boolean);
   const sourceFileId = formData.get("sourceFileId") ? String(formData.get("sourceFileId")) : null;
   const rawLevel = String(formData.get("educationLevel") ?? "").toUpperCase();
+  const categoryLevel = String(formData.get("categoryLevel") ?? rawLevel).toUpperCase();
+  const classLevel = String(formData.get("classLevel") ?? "").trim() || null;
   const parsed = quizSchema.safeParse({
     title: formData.get("title"),
     description: formData.get("description") || undefined,
@@ -264,6 +276,7 @@ export async function createQuiz(formData: FormData) {
     kind: (formData.get("kind") as string) || "GENERAL",
     schoolId: formData.get("schoolId") || null,
     educationLevel: rawLevel,
+    classLevel,
     minScore: Number(formData.get("minScore") ?? 60),
     maxAttempts: formData.get("maxAttempts") || null,
     shuffle: formData.get("shuffle") === "on",
@@ -282,11 +295,13 @@ export async function createQuiz(formData: FormData) {
   const levelMatch = await validateCategorySchoolMatch(rawLevel, schoolIds);
   if (levelMatch.error) return { error: levelMatch.error };
   const educationLevel = levelMatch.level;
+  const classValidation = validateClassForLevel(rawLevel === "SIM" ? categoryLevel : educationLevel, classLevel);
+  if (!classValidation.ok) return { error: classValidation.error };
   const quiz = await prisma.quiz.create({
     data: {
       ...parsed.data,
       educationLevel,
-      classLevel: null,
+      classLevel: classValidation.classLevel,
       sourceFileId,
       sourceType: sourceFileId ? "PDF" : "MANUAL",
       status: "DRAFT",
@@ -704,6 +719,8 @@ export async function createQuizFromPdf(formData: FormData) {
   const sourceFileId = String(formData.get("sourceFileId") ?? "");
   const schoolIds = formData.getAll("schoolIds").map(String).filter(Boolean);
   const rawLevel = String(formData.get("educationLevel") ?? "").toUpperCase();
+  const categoryLevel = String(formData.get("categoryLevel") ?? rawLevel).toUpperCase();
+  const classLevel = String(formData.get("classLevel") ?? "").trim() || null;
   const title = String(formData.get("title") ?? "");
   const description = String(formData.get("description") ?? "") || undefined;
   const minScore = Number(formData.get("minScore") ?? 60);
@@ -718,6 +735,8 @@ export async function createQuizFromPdf(formData: FormData) {
   const levelMatch = await validateCategorySchoolMatch(rawLevel, schoolIds);
   if (levelMatch.error) return { error: levelMatch.error };
   const educationLevel = levelMatch.level;
+  const classValidation = validateClassForLevel(rawLevel === "SIM" ? categoryLevel : educationLevel, classLevel);
+  if (!classValidation.ok) return { error: classValidation.error };
 
   const { extractQuestionsFromPdf } = await import("@/lib/pdf-parser");
   const result = await extractQuestionsFromPdf(file.storedName);
@@ -733,7 +752,7 @@ export async function createQuizFromPdf(formData: FormData) {
         sourceType: "PDF",
         sourceFileId: file.id,
         educationLevel,
-        classLevel: null,
+        classLevel: classValidation.classLevel,
         minScore,
         status: "DRAFT",
         quizToSchools: schoolIds.length
@@ -775,12 +794,16 @@ export async function updateQuiz(id: string, formData: FormData) {
   const rawLevel = formData.get("educationLevel")
     ? String(formData.get("educationLevel")).toUpperCase()
     : "";
+  const categoryLevel = String(formData.get("categoryLevel") ?? rawLevel).toUpperCase();
+  const classLevel = String(formData.get("classLevel") ?? "").trim() || null;
   const parsed = quizSchema.safeParse({
     title: formData.get("title"),
     description: formData.get("description") || undefined,
     moduleId: formData.get("moduleId") || null,
     kind: (formData.get("kind") as string) || "GENERAL",
     schoolId: formData.get("schoolId") || null,
+    educationLevel: rawLevel,
+    classLevel,
     minScore: Number(formData.get("minScore") ?? 60),
     maxAttempts: formData.get("maxAttempts") || null,
     shuffle: formData.get("shuffle") === "on",
@@ -799,6 +822,8 @@ export async function updateQuiz(id: string, formData: FormData) {
   const levelMatch = await validateCategorySchoolMatch(rawLevel, schoolIds);
   if (levelMatch.error) return { error: levelMatch.error };
   const educationLevel = levelMatch.level;
+  const classValidation = validateClassForLevel(rawLevel === "SIM" ? categoryLevel : educationLevel, classLevel);
+  if (!classValidation.ok) return { error: classValidation.error };
 
   const quiz = await prisma.$transaction(async (tx) => {
     await tx.quizToSchool.deleteMany({ where: { quizId: id } });
@@ -807,7 +832,7 @@ export async function updateQuiz(id: string, formData: FormData) {
       data: {
         ...parsed.data,
         educationLevel,
-        classLevel: null,
+        classLevel: classValidation.classLevel,
         quizToSchools: schoolIds.length
           ? { create: schoolIds.map((schoolId) => ({ schoolId })) }
           : undefined,

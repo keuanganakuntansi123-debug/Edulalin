@@ -29,6 +29,7 @@ export default async function ModuleDetailPage({
       role: user.role,
       schoolId: user.schoolId,
       educationLevel: user.educationLevel,
+      classLevel: user.classLevel,
       birthDate: user.birthDate,
     },
   });
@@ -47,6 +48,10 @@ export default async function ModuleDetailPage({
       deletedAt: null,
       kind: { in: ["PRE_TEST", "POST_TEST"] },
       educationLevel: { in: levels },
+      OR: [
+        { classLevel: null },
+        ...(user.classLevel ? [{ classLevel: user.classLevel }] : []),
+      ],
       AND: [
         {
           OR: [

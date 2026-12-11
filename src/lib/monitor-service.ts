@@ -375,9 +375,9 @@ export function groupModulesByLevelThenSchool(modules: MonitorModule[]) {
 /** Filter tambahan untuk kuis murid: pencarian nama, status, dan sekolah. */
 export function buildAttemptWhere(
   scope: MonitorScope,
-  params: { schoolId?: string; q?: string; status?: string }
+  params: { schoolId?: string; q?: string; status?: string; classLevel?: string }
 ): Prisma.QuizAttemptWhereInput {
-  const { schoolId, q, status } = params;
+  const { schoolId, q, status, classLevel } = params;
   const ids = schoolIdList(scope);
   const restricted = scope.schoolWhere?.id != null;
   const schoolIds = restricted
@@ -394,6 +394,7 @@ export function buildAttemptWhere(
       role: "MURID",
       ...(schoolIds ? { schoolId: { in: schoolIds } } : {}),
       ...(q ? { name: { contains: q, mode: "insensitive" } } : {}),
+      ...(classLevel && classLevel !== "all" ? { classLevel } : {}),
     },
     ...(status === "lulus" ? { passed: true } : status === "belum" ? { passed: false } : {}),
   };

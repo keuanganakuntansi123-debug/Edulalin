@@ -42,6 +42,7 @@ export async function POST(req: NextRequest) {
       role: user.role,
       schoolId: user.schoolId,
       educationLevel: user.educationLevel,
+      classLevel: user.classLevel,
       birthDate: user.birthDate,
     },
   });

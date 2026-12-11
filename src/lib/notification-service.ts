@@ -202,6 +202,7 @@ export async function notifyNewModule(params: {
   moduleId: string;
   title: string;
   educationLevel: string;
+  classLevel?: string | null;
   schoolId: string | null;
   schoolIds: string[];
   publishedAt: Date;
@@ -233,10 +234,13 @@ export async function notifyNewModule(params: {
         },
       ],
     },
-    select: { id: true, role: true, birthDate: true },
+    select: { id: true, role: true, birthDate: true, classLevel: true },
   });
 
   const recipients = candidates.filter((u) => {
+    if (u.role === "MURID") {
+      if (params.classLevel && u.classLevel !== params.classLevel) return false;
+    }
     if (u.role !== "MURID") return true;
     if (!isSim) return true;
     // Modul SIM: hanya murid berusia >= 17 tahun.

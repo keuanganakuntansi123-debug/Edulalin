@@ -46,17 +46,43 @@ export default async function MuridDashboardPage() {
             ],
           },
           { educationLevel: { in: contentLevelsForMurid(user.educationLevel) } },
+          {
+            OR: [
+              { classLevel: null },
+              ...(user.classLevel ? [{ classLevel: user.classLevel }] : []),
+            ],
+          },
         ],
       },
     }),
     prisma.quizAttempt.findFirst({
-      where: { userId: user.id, status: "COMPLETED" },
+      where: {
+        userId: user.id,
+        status: "COMPLETED",
+        quiz: {
+          OR: [
+            { classLevel: null },
+            ...(user.classLevel ? [{ classLevel: user.classLevel }] : []),
+          ],
+          educationLevel: { in: contentLevelsForMurid(user.educationLevel) },
+        },
+      },
       orderBy: { score: "desc" },
       select: { score: true },
     }),
     Promise.resolve(canAccessSim(user.birthDate)),
     prisma.quizAttempt.findMany({
-      where: { userId: user.id, status: "COMPLETED" },
+      where: {
+        userId: user.id,
+        status: "COMPLETED",
+        quiz: {
+          OR: [
+            { classLevel: null },
+            ...(user.classLevel ? [{ classLevel: user.classLevel }] : []),
+          ],
+          educationLevel: { in: contentLevelsForMurid(user.educationLevel) },
+        },
+      },
       orderBy: { submittedAt: "asc" },
       select: { score: true, passed: true, submittedAt: true },
     }),

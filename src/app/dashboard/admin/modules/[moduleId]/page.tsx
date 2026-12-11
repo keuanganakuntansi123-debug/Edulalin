@@ -67,6 +67,7 @@ export default async function AdminModuleDetailPage({
                 description: mod.description,
                 isSim: mod.educationLevel === "SIM",
                 educationLevel: mod.educationLevel,
+                classLevel: mod.classLevel,
                 moduleType: mod.moduleType,
                 contentUrl: mod.contentUrl,
                 durationMin: mod.durationMin,
